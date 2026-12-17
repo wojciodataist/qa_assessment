@@ -153,6 +153,7 @@ The justifications are reasoning from common practice; there was no labelled pro
 | I-12 | ruff line length 120; E501 is disabled for tests (log lines are long). | 88/110. | Readability of long log-line literals. | None. |
 | I-13 | **Not implemented in v1, moved to §12:** perf regression guard against the baseline, perf at 1M/5M lines, `test_traceability.py`, OS/version CI matrix. | Implement everything in §10. | Stop at a complete, tested scope within the time budget instead of leaving parts half done. | The traceability table (§10.3) has to be kept up to date by hand; slower code would not fail CI. |
 | I-14 | **`RunResult` keeps only counts of findings**, not every finding; the findings kept in incidents (capped) are exposed instead. | Keep all findings in memory. | Found while writing the memory test: an unbounded list contradicts D-02 in continuous mode. | Findings evicted from incidents by the caps are only in the streamed output. |
+| I-15 | **Duplicate inputs are skipped (bug B-01).** Inputs are compared by real path (`os.path.realpath`: `./data/x.log`, `data/../data/x.log`, an absolute path and a symlink all equal `data/x.log`). The first occurrence is processed; every later one is skipped with a `DUPLICATE-INPUT` warning naming the processed input. The exit code is unaffected. The summary's `inputs` still counts the inputs as given. | Process every input as given (v1 behaviour); stop with a usage error; compare by file identity (`st_dev`, `st_ino`); compare by content hash. | v1 counted every event of a repeated file twice: `seclog data/webserver.log data/webserver.log` gave 9 findings instead of 5, four of them false positives (WEB-BRUTE-FORCE, 2× WEB-RATE, WEB-FORBIDDEN-PROBE), with evidence such as "5 failed logins" pointing at lines 3–6, line 26 reported twice, and no warning. A repeated path is almost always a shell-glob or scripting mistake, so the run continues with a warning rather than failing (consistent with D-03 and D-13). The real path was chosen as the documented, predictable rule. | Only the same path is detected. Not detected (§12): overlapping content in *different* files (rotated or copied logs), hard links, and a different letter case on a case-insensitive file system (the macOS default), e.g. `data/WEBSERVER.log`: these are still counted twice. Regression tests: `tests/integration/test_duplicate_inputs.py`, `tests/e2e/test_cli.py::test_same_file_twice_is_processed_once_b01`; the copy case is an `xfail(strict=True)`. |
 
 ---
 
@@ -241,7 +242,7 @@ Common fields of every `Event`: `source` (input name; `<stdin>` for stdin), `lin
 `evidence` (≤ T-19 `EvidenceRef(source, line_no)`), `evidence_count`, `summary` (one sentence), `details` (dict).
 
 `Diagnostic`: `code` (e.g. `MALFORMED-LINE`, `UNKNOWN-FORMAT`, `ASSUMPTION-TIMEZONE`, `ASSUMPTION-YEAR`,
-`YEAR-ROLLOVER`, `TIME-GAP`, `TIME-BACKWARDS`, `SESSION-INCONSISTENT`, `UNRECOGNISED-MESSAGE`, `EMPTY-INPUT`,
+`YEAR-ROLLOVER`, `TIME-GAP`, `TIME-BACKWARDS`, `SESSION-INCONSISTENT`, `UNRECOGNISED-MESSAGE`, `EMPTY-INPUT`, `DUPLICATE-INPUT`,
 `INCIDENT-EVICTED`, `KEY-EVICTED`), `level` (`warning` | `error`), `source`, `line_no` or None, `message`.
 
 ### 3.4 Parsing approach (with ANALYSIS 4.1 in mind)
@@ -439,6 +440,7 @@ allow = [{ user = "deploy", command = "/bin/systemctl restart nginx" }]
 | Input missing, unreadable, or a directory | `error` diagnostic; other inputs are processed | 2 |
 | Unknown format (detection fails) | `UNKNOWN-FORMAT` error diagnostic; other inputs are processed | 2 |
 | Empty input | `EMPTY-INPUT` warning | unaffected |
+| The same file given more than once (same real path) | The first occurrence is processed; the others are skipped with a `DUPLICATE-INPUT` warning (I-15) | unaffected |
 | Malformed line (parse fails, invalid IP or timestamp, too long) | `MALFORMED-LINE` warning with file:line (first 100 per input), counted | unaffected |
 | Malformed line with `--strict` | `error` diagnostic; processing stops; incidents and summary for what was processed are printed | 2 |
 | Header parses but the message is unknown | Event `OTHER`, counted as `UNRECOGNISED-MESSAGE` | unaffected |
@@ -587,6 +589,11 @@ Order (§5): final severity descending, then `first_seen`. The acceptance test c
 - A 2xx status is used as evidence of success but doesn't prove it (S-03).
 - Year and timezone for syslog are assumptions; a wrong timezone silently shifts correlation (D-04, visible as a warning).
 - Rule windows assume input that is roughly in time order per key (P-04).
+- **Overlapping content in different files is counted twice** (I-15). Only a repeated *path* is detected. A rotated or
+  copied log (`auth.log` and `auth.log.1` sharing lines, or a copy of a file) is a different file, so shared lines are
+  counted again: thresholds can fire on doubled events, evidence lists both files, and malformed lines are reported
+  in each. The same applies to hard links and, on a case-insensitive file system (the macOS default), to the same path
+  in a different letter case. Pass each log once and don't combine a log with its rotated copies.
 - Signature rules can be evaded (§10.4).
 - Default thresholds are not validated on real traffic (§10.4).
 

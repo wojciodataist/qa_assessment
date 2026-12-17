@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -98,6 +99,7 @@ class Pipeline:
         files: list[_Prepared] = []
         stdin: list[_Prepared] = []
         year_refs: list[tuple[int, str]] = []
+        seen: dict[str, str] = {}  # real path -> the input name that is processed (I-15)
         for name in self.opt.inputs:
             if name == "-":
                 fmt_name = self.opt.format or self.opt.stdin_format
@@ -106,6 +108,20 @@ class Pipeline:
                     continue
                 stdin.append(_Prepared(StdinSource(self.opt.stdin), REGISTRY[fmt_name]))
                 continue
+            real = os.path.realpath(name)
+            if real in seen:
+                # The same file twice would count every event twice: false threshold findings, duplicate
+                # evidence and malformed-line reports (B-01). Process the first occurrence only.
+                self.diag(
+                    Diagnostic(
+                        "DUPLICATE-INPUT",
+                        DiagLevel.WARNING,
+                        f"same file as input {seen[real]} ({real}); skipped",
+                        name,
+                    )
+                )
+                continue
+            seen[real] = name
             source = FileSource(name)
             try:
                 sample = source.head(g["detection_sample_lines"], g["max_line_bytes"])

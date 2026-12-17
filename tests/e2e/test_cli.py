@@ -20,9 +20,15 @@ SQLI = '10.0.0.88 - - [03/Jul/2025:10:00:14 +0000] "GET /search?q=1 or 1=1 HTTP/
 posix = pytest.mark.skipif(os.name != "posix", reason="POSIX signals and select on pipes")
 
 
-def seclog(*args, stdin=None):
+def seclog(*args, stdin=None, cwd=None):
     return subprocess.run(
-        [sys.executable, "-m", "seclog", *args], input=stdin, capture_output=True, text=True, env=ENV, timeout=60
+        [sys.executable, "-m", "seclog", *args],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        env=ENV,
+        timeout=60,
+        cwd=cwd,
     )
 
 
@@ -32,6 +38,19 @@ def test_exit_0_without_findings(tmp_path):
     r = seclog(str(f))
     assert r.returncode == 0, r.stderr
     assert "findings: 0" in r.stdout
+
+
+def test_same_file_twice_is_processed_once_b01():
+    """B-01: `seclog data/webserver.log ./data/webserver.log` reported 9 findings (4 false positives)."""
+    once = seclog("data/webserver.log", cwd=ROOT)
+    twice = seclog("data/webserver.log", "./data/webserver.log", cwd=ROOT)
+    assert twice.returncode == once.returncode == 1
+    assert twice.stdout == once.stdout.replace("inputs: 1 (failed: 0)", "inputs: 2 (failed: 0)").replace(
+        "diagnostics: 1", "diagnostics: 2"
+    )
+    assert "findings: 5 " in twice.stdout
+    assert twice.stderr.count("[MALFORMED-LINE]") == 1
+    assert "warning: ./data/webserver.log: " in twice.stderr and "[DUPLICATE-INPUT]" in twice.stderr
 
 
 def test_exit_1_on_sample_with_text_output():

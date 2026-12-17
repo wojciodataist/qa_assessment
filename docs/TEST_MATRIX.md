@@ -59,7 +59,9 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | Rotated or `.gz` files | — Out of scope | DESIGN §12. |
 | Both formats in one file | 👤 Manual | — |
 | Unknown format | ✅ | `e2e/test_cli.py::test_unknown_format_is_error_for_that_file_only`, `unit/test_detect_and_inputs.py::test_unknown_and_empty`, `::test_detection_tolerates_a_few_malformed_lines` |
-| Same file given twice | 👤 Manual | — |
+| Same file given twice (same path, `./`, `..`, absolute, symlink) | ✅ (bug B-01) | `integration/test_duplicate_inputs.py::test_same_file_twice_gives_the_same_result_as_once` [5], `::test_warning_names_the_input_that_was_processed`, `::test_symlink_to_the_same_file_is_a_duplicate`, `::test_missing_file_twice_is_one_error_and_one_duplicate`, `e2e/test_cli.py::test_same_file_twice_is_processed_once_b01` |
+| Overlapping content in different files (rotated or copied logs) | ✅ (documented limitation) | `integration/test_duplicate_inputs.py::test_copy_of_a_file_is_counted_once` (`xfail(strict=True)`, DESIGN §12) |
+| Same file by hard link or by a different letter case (case-insensitive file system) | ❌ | Counted twice (DESIGN §12, I-15). |
 | Many events in the same second | ⚠️ Partial | `unit/test_correlate_monitor_report.py::test_same_second_different_ips_stay_separate` (separate incidents). Stable ordering is not tested. |
 | Late or out-of-order lines across files | ✅ | `unit/test_rules.py::test_window_is_inclusive_and_relative_to_newest_per_key` (late counter), `integration/test_acceptance.py::test_order_independent_incidents` |
 | Exact window boundaries | ✅ | `unit/test_rules.py::test_threshold_boundaries` [6], `::test_brute_success_window_boundaries` [2], `unit/test_correlate_monitor_report.py::test_gap_exactly_at_window_stays_in_one_incident` |
@@ -115,8 +117,8 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | **Rule boundaries**: N − 1, N, exactly at the window, window + 1 s | ✅ | `unit/test_rules.py::test_threshold_boundaries` [6] (WEB-BRUTE-FORCE, WEB-FORBIDDEN-PROBE, WEB-SCAN, WEB-RATE, SSH-BRUTE-FORCE, SSH-USER-ENUM), `::test_brute_success_window_boundaries` [2] (WEB-BRUTE-SUCCESS, SSH-BRUTE-SUCCESS) | — |
 | **Rule boundaries**: interleaved keys, cooldown, new burst after cooldown, for every rule | ⚠️ Partial | `unit/test_rules.py::test_keys_do_not_mix` (WEB-BRUTE-FORCE), `::test_cooldown_suppresses_but_keeps_evidence` and `::test_more_severe_match_is_not_suppressed` (WEB-SQLI), `::test_fires_again_after_cooldown` (WEB-SENSITIVE-PATH) | Interleaved keys for one threshold rule only; cooldown only for single-event rules, not for any threshold rule. |
 | **Signature corpus** with evasions and `xfail` | ✅ | `unit/test_rules.py::test_sqli_*`, `::test_traversal_*`, `::test_sensitive_path_prefix_at_segment_boundary` [5], `::test_sudo_watchlist_*` | — |
-| **Integration**: §11 exact, order independence, year, `--year`, custom TOML | ✅ | `integration/test_acceptance.py` (12 tests), `integration/test_pipeline_counts.py` (malformed cap, unrecognised and blank counting) | — |
-| **E2E CLI**: exit codes, `--strict`, stdin without format, JSON Lines, streaming, signals | ✅ | `e2e/test_cli.py` (18 tests) | The signal tests are POSIX-only and have not run on Linux yet. |
+| **Integration**: §11 exact, order independence, year, `--year`, custom TOML | ✅ | `integration/test_acceptance.py` (12 tests), `integration/test_pipeline_counts.py` (malformed cap, unrecognised and blank counting), `integration/test_duplicate_inputs.py` (B-01) | — |
+| **E2E CLI**: exit codes, `--strict`, stdin without format, JSON Lines, streaming, signals | ✅ | `e2e/test_cli.py` (19 tests) | The signal tests are POSIX-only and have not run on Linux yet. |
 | **Performance** | ⚠️ Partial / 🧪 | `perf/test_perf.py` (3 tests) | 125k / 500k lines instead of 1M / 5M; 200k unique IPs instead of 500k (the eviction counter is asserted); no regression guard against the README baseline (I-13). |
 | **Fixture integrity** | ✅ | `test_fixture_integrity.py::test_sample_log_unchanged` [2] | — |
 
@@ -133,11 +135,11 @@ handle input, output and errors:
 
 | Location | What it does | Why it isn't covered |
 |---|---|---|
-| `pipeline.py:105–106` | Rejects stdin without a format inside the pipeline. | Defensive: the CLI rejects it first (`e2e/test_cli.py::test_usage_errors_exit_2`). |
-| `pipeline.py:155` | Prints year warnings (e.g. YEAR-CONFLICT) in a run. | Only unit-tested in `unit/test_timeutil.py::test_resolve_year_precedence`. |
-| `pipeline.py:165` | KEY-EVICTED / LATE-EVENTS warning at the end of a run. | 🧪 Perf only (`perf/test_perf.py::test_key_caps_hold_with_many_unique_ips`). |
-| `pipeline.py:250` | A read error after format detection succeeded. | ❌ Not covered. |
-| `pipeline.py:272` | TIME-BACKWARDS total at the end of an input. | ❌ Not covered. |
+| `pipeline.py:107–108` | Rejects stdin without a format inside the pipeline. | Defensive: the CLI rejects it first (`e2e/test_cli.py::test_usage_errors_exit_2`). |
+| `pipeline.py:171` | Prints year warnings (e.g. YEAR-CONFLICT) in a run. | Only unit-tested in `unit/test_timeutil.py::test_resolve_year_precedence`. |
+| `pipeline.py:181` | KEY-EVICTED / LATE-EVENTS warning at the end of a run. | 🧪 Perf only (`perf/test_perf.py::test_key_caps_hold_with_many_unique_ips`). |
+| `pipeline.py:266` | A read error after format detection succeeded. | ❌ Not covered. |
+| `pipeline.py:288` | TIME-BACKWARDS total at the end of an input. | ❌ Not covered. |
 | `cli.py:51` | `--year` out of range. | ❌ Not covered. |
 | `cli.py:91–95` | Internal-error handler and `--debug` re-raise. | ❌ Not covered. |
 | `report/__init__.py:163` | Text-output line for findings dropped by `max_findings_per_incident`. | The cap is tested (`unit/test_correlate_monitor_report.py::test_caps_are_counted`); this line of text isn't. |
