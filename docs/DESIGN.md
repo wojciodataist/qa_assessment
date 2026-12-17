@@ -481,7 +481,9 @@ Everything skipped is counted in the summary.
 ### 10.3 Traceability
 
 Every ANALYSIS item that leads to behaviour has at least one test. The table below lists the minimum; `test_traceability.py`
-checks that every rule ID and diagnostic code is referenced by at least one test.
+checks that every rule ID and diagnostic code is referenced by at least one test (not implemented in v1, I-13).
+The complete mapping of every ANALYSIS §4 edge case and every §10.1 test level to tests, including the gaps,
+is in [TEST_MATRIX.md](TEST_MATRIX.md).
 
 | ANALYSIS | Covered by |
 |---|---|
@@ -587,6 +589,32 @@ Order (§5): final severity descending, then `first_seen`. The acceptance test c
 - Rule windows assume input that is roughly in time order per key (P-04).
 - Signature rules can be evaded (§10.4).
 - Default thresholds are not validated on real traffic (§10.4).
+
+**Known test gaps (v1)**
+
+Behaviour that no automated test checks. The full edge case → test mapping is in
+[TEST_MATRIX.md](TEST_MATRIX.md); the items marked "manual" there are checked by exploratory testing, not listed here.
+
+- *Parsing and input:* DST transitions for a configured IANA timezone (ambiguous and non-existent local times);
+  sshd `Invalid user X from`, `message repeated N times`, `Disconnected from`, `maximum authentication attempts exceeded`
+  and sudo `NOT in sudoers` (expected to be counted as unrecognised messages, not checked); a partial last line while a
+  writer is still appending; an unreadable file (permissions); a read error after format detection succeeded.
+- *Time and order:* stable ordering of many events within the same second; the TIME-BACKWARDS total at the end of an
+  input; year warnings (YEAR-CONFLICT) surfaced in a full run (only unit-tested in the year resolver).
+- *Detection and correlation:* no test asserts that a TIME-GAP (e.g. a planned restart) leaves the severity of nearby
+  findings unchanged; the tool has no logic that could lower it, but nothing guards against adding one. NAT and proxies,
+  distributed attacks and state across restarts have no feature to test (see above).
+- *Rule boundaries (§10.1):* N−1 / N / exactly at the window / window + 1 s are tested for every threshold rule.
+  Interleaved keys are tested for WEB-BRUTE-FORCE only. Cooldown is tested for WEB-SQLI (suppression, more severe
+  match) and WEB-SENSITIVE-PATH (fires again after the cooldown), not for any threshold rule. The cooldown code is
+  shared by every rule in the engine, but that is not proven per rule.
+- *Test levels:* auth.log has a per-line golden test of the event kind, not of every field; exit-code mapping and the
+  text reporter have no unit tests (they are checked by the integration and e2e tests); the
+  `max_findings_per_incident` line of the text output, `--year` out of range and the internal-error handler (`--debug`)
+  are not exercised.
+- *Performance and CI:* the many-keys test uses 200k unique IPs instead of 500k; the KEY-EVICTED warning is only
+  checked by that perf test, which is not part of the default run; the perf CI job prints its results but does not upload
+  them as an artefact (§10.2); the signal tests and the whole CI workflow have not yet run on Linux / GitHub.
 
 ---
 

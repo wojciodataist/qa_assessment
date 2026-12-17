@@ -141,6 +141,7 @@ added to the finding's evidence. Every value is configurable; see `seclog --prin
 | `src/seclog/defaults.toml` | Built-in configuration with a justification per value. |
 | `src/seclog/pipeline.py`, `cli.py` | Wiring, error handling, exit codes. |
 | `tests/unit`, `tests/integration`, `tests/e2e` | Test levels (DESIGN §10). `tests/integration/test_acceptance.py` is the §11 acceptance test. |
+| [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) | Every edge case from ANALYSIS §4 and every test level from DESIGN §10, mapped to the tests that cover it, or marked as a gap. |
 | `data/` | The two sample logs from the task, unchanged (their hashes are checked by a test). |
 
 CI (GitHub Actions) runs ruff, mypy and the tests with the same 90% coverage gate on Python 3.12 / ubuntu-latest.
@@ -170,6 +171,11 @@ Short version; the full list is in [DESIGN.md §12](docs/DESIGN.md#12-future-wor
 - Syslog year and timezone are assumptions (always reported). A wrong timezone breaks correlation.
 - Thresholds are justified by reasoning, not measured on real traffic. Signature lists can be evaded.
 - Not in scope: follow mode, rotation, `.gz`, RFC 5424, Combined log format, mixed formats on one stdin.
+- Not covered by automated tests: DST transitions, several sshd/sudo message variants (`Invalid user`,
+  `message repeated`, `NOT in sudoers`, …), unreadable files, a partial last line while tailing, ordering within one
+  second, and a guard that a log gap never lowers severity. Interleaved keys and cooldown are not tested for every rule.
+  The perf job doesn't upload its results, and CI has not run on Linux yet. Details:
+  [TEST_MATRIX.md](docs/TEST_MATRIX.md) and [DESIGN.md §12](docs/DESIGN.md#12-future-work-and-known-limitations).
 
 ## AI usage
 
