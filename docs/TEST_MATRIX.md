@@ -57,7 +57,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | Directory as input | ⚠️ Partial | `unit/test_detect_and_inputs.py::test_file_source_errors` (input layer only, not a full run) |
 | Unreadable file (permissions) | ❌ | — |
 | Rotated or `.gz` files | — Out of scope | DESIGN §12. |
-| Both formats in one file | 👤 Manual | — |
+| Both formats in one file (web + auth concatenated, also on stdin) | ✅ (bug B-03) | `integration/test_mixed_format.py::test_web_then_auth_in_one_file_gives_one_mixed_format_warning`, `::test_auth_then_web_names_the_other_format`, `::test_mixed_stdin_is_reported_too`, `::test_plain_garbage_is_not_mixed_format`. The lines of the other format are reported, not analysed (DESIGN §12, I-17). |
 | Unknown format | ✅ | `e2e/test_cli.py::test_unknown_format_is_error_for_that_file_only`, `unit/test_detect_and_inputs.py::test_unknown_and_empty`, `::test_detection_tolerates_a_few_malformed_lines` |
 | Same file given twice, under any name (same path, `./`, `..`, absolute, symlink, hard link, letter case) | ✅ (bugs B-01, B-02: skipped count in the summary) | `integration/test_duplicate_inputs.py::test_same_file_twice_gives_the_same_result_as_once` [5], `::test_warning_names_the_input_that_was_processed`, `::test_symlink_to_the_same_file_is_a_duplicate`, `::test_hard_link_to_the_same_file_is_a_duplicate`, `::test_different_letter_case_on_a_case_insensitive_file_system_is_a_duplicate` (skipped on a case-sensitive file system, e.g. Linux CI), `::test_missing_file_twice_is_one_error_and_one_duplicate`, `::test_file_system_without_inode_numbers_falls_back_to_the_real_path`, `e2e/test_cli.py::test_same_file_twice_is_processed_once_b01` |
 | Overlapping content in different files (rotated or copied logs) | ✅ (documented limitation) | `integration/test_duplicate_inputs.py::test_copy_of_a_file_is_counted_once` (`xfail(strict=True)`, DESIGN §12) |
@@ -92,6 +92,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | POST bodies not logged | — Not testable | The data isn't in the log. |
 | 200 vs 4xx meaning | ✅ | `unit/test_rules.py::test_severity_depends_on_status` [7] |
 | Malformed lines dropped silently | ✅ | `integration/test_acceptance.py::test_diagnostics`, `integration/test_pipeline_counts.py::test_malformed_reports_are_capped_but_all_are_counted` [3], `e2e/test_cli.py::test_strict_stops_at_first_malformed_line` |
+| Warning when a high ratio of lines is malformed (ANALYSIS D11) | ❌ | Not designed or implemented (DESIGN §12, found as part of B-03). |
 | Correlation context suppressing findings | ❌ | Same gap as the planned restart in 4.2. |
 | Clock / timezone mismatch between files | ✅ | `integration/test_acceptance.py::test_timezone_shift_breaks_correlation_visibly` |
 | Web log has no user identity | ✅ | `unit/test_correlate_monitor_report.py::test_user_key_and_ip_key_never_merge` |
@@ -116,7 +117,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | **Rule boundaries**: N − 1, N, exactly at the window, window + 1 s | ✅ | `unit/test_rules.py::test_threshold_boundaries` [6] (WEB-BRUTE-FORCE, WEB-FORBIDDEN-PROBE, WEB-SCAN, WEB-RATE, SSH-BRUTE-FORCE, SSH-USER-ENUM), `::test_brute_success_window_boundaries` [2] (WEB-BRUTE-SUCCESS, SSH-BRUTE-SUCCESS) | — |
 | **Rule boundaries**: interleaved keys, cooldown, new burst after cooldown, for every rule | ⚠️ Partial | `unit/test_rules.py::test_keys_do_not_mix` (WEB-BRUTE-FORCE), `::test_cooldown_suppresses_but_keeps_evidence` and `::test_more_severe_match_is_not_suppressed` (WEB-SQLI), `::test_fires_again_after_cooldown` (WEB-SENSITIVE-PATH) | Interleaved keys for one threshold rule only; cooldown only for single-event rules, not for any threshold rule. |
 | **Signature corpus** with evasions and `xfail` | ✅ | `unit/test_rules.py::test_sqli_*`, `::test_traversal_*`, `::test_sensitive_path_prefix_at_segment_boundary` [5], `::test_sudo_watchlist_*` | — |
-| **Integration**: §11 exact, order independence, year, `--year`, custom TOML | ✅ | `integration/test_acceptance.py` (12 tests), `integration/test_pipeline_counts.py` (malformed cap, unrecognised and blank counting), `integration/test_duplicate_inputs.py` (B-01) | — |
+| **Integration**: §11 exact, order independence, year, `--year`, custom TOML | ✅ | `integration/test_acceptance.py` (12 tests), `integration/test_pipeline_counts.py` (malformed cap, unrecognised and blank counting), `integration/test_duplicate_inputs.py` (B-01, B-02), `integration/test_mixed_format.py` (B-03) | — |
 | **E2E CLI**: exit codes, `--strict`, stdin without format, JSON Lines, streaming, signals | ✅ | `e2e/test_cli.py` (19 tests) | The signal tests are POSIX-only and have not run on Linux yet. |
 | **Performance** | ⚠️ Partial / 🧪 | `perf/test_perf.py` (3 tests) | 125k / 500k lines instead of 1M / 5M; 200k unique IPs instead of 500k (the eviction counter is asserted); no regression guard against the README baseline (I-13). |
 | **Fixture integrity** | ✅ | `test_fixture_integrity.py::test_sample_log_unchanged` [2] | — |

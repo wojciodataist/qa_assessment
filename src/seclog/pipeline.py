@@ -46,6 +46,21 @@ def _file_identity(name: str) -> tuple[object, ...]:
     return ("inode", st.st_dev, st.st_ino)
 
 
+def _other_format(fmt: LogFormat, text: str | None, source: str) -> str | None:
+    """The name of another registered format that parses a line `fmt` rejected, if any (B-03, I-17).
+
+    Only called for malformed lines, so a clean input pays nothing. The detection clock is used: the line is only
+    identified, never analysed, so no time diagnostics are produced for it.
+    """
+    if text is None:
+        return None
+    ctx = ParseContext(source=source)
+    for name, other in REGISTRY.items():
+        if other is not fmt and isinstance(other.parse(text, 0, ctx), Event):
+            return name
+    return None
+
+
 @dataclass
 class Options:
     inputs: list[str]
@@ -237,6 +252,7 @@ class Pipeline:
         monitor = InputMonitor(name, g["time_gap_seconds"], self.diag)
         cap = g["max_malformed_reports_per_input"]
         malformed = unrecognised = 0
+        other_formats: Counter[str] = Counter()  # malformed lines that parse as another format (I-17)
         try:
             lines = p.source.lines(g["max_line_bytes"])
             for raw in lines:
@@ -251,6 +267,9 @@ class Pipeline:
                 )
                 if isinstance(result, ParseError):
                     malformed += 1
+                    other = _other_format(p.fmt, raw.text, name)
+                    if other:
+                        other_formats[other] += 1
                     self.counts["malformed"] += 1
                     if self.opt.strict:
                         self.diag(
@@ -290,6 +309,17 @@ class Pipeline:
                         "MALFORMED-LINE",
                         DiagLevel.WARNING,
                         f"{malformed} malformed lines in total; only the first {cap} were listed",
+                        name,
+                    )
+                )
+            if other_formats:
+                found = ", ".join(f"{n} malformed line(s) are valid {fmt} lines" for fmt, n in other_formats.items())
+                self.diag(
+                    Diagnostic(
+                        "MIXED-FORMAT",
+                        DiagLevel.WARNING,
+                        f"{found}; the input was read as {p.fmt.name} (one format per input), so those lines were "
+                        "not analysed. Pass each log format as a separate input.",
                         name,
                     )
                 )

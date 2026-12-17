@@ -155,6 +155,7 @@ The justifications are reasoning from common practice; there was no labelled pro
 | I-14 | **`RunResult` keeps only counts of findings**, not every finding; the findings kept in incidents (capped) are exposed instead. | Keep all findings in memory. | Found while writing the memory test: an unbounded list contradicts D-02 in continuous mode. | Findings evicted from incidents by the caps are only in the streamed output. |
 | I-15 | **Duplicate inputs are skipped (bug B-01).** Inputs are compared by **file identity**: device and inode (`os.stat`: `st_dev`, `st_ino`). Every name for the same file is therefore one input: `./data/x.log`, `data/../data/x.log`, absolute and relative paths, symlinks, hard links, and a different letter case on a case-insensitive file system (the macOS default, e.g. `data/WEBSERVER.log`). A path that can't be stat'ed (missing, no permission), and a file system without inode numbers (`st_ino` = 0), fall back to the real path. The first occurrence is processed; every later one is skipped with a `DUPLICATE-INPUT` warning naming the processed input. The exit code is unaffected. The summary's `inputs` still counts the inputs as given; how many were skipped is shown next to it (I-16). **History:** the first fix compared real paths (`os.path.realpath`). Review found that a hard link and a different letter case on macOS still double-counted, so it was changed to file identity. | Process every input as given (v1 behaviour); stop with a usage error; compare real paths (first fix, replaced); compare by content hash. | v1 counted every event of a repeated file twice: `seclog data/webserver.log data/webserver.log` gave 9 findings instead of 5, four of them false positives (WEB-BRUTE-FORCE, 2× WEB-RATE, WEB-FORBIDDEN-PROBE), with evidence such as "5 failed logins" pointing at lines 3–6, line 26 reported twice, and no warning. A repeated file is almost always a shell-glob or scripting mistake, so the run continues with a warning rather than failing (consistent with D-03 and D-13). File identity is what the operating system itself uses to tell files apart, so no spelling of a path can bypass it; one `stat` per input costs nothing. A content hash would also catch copies, but needs a full extra read of every input and can't work on stdin. | Not detected (§12): overlapping content in *different* files (rotated or copied logs) is still counted twice. A file replaced between the `stat` and the read (e.g. rotated at that moment) is not tracked. Network file systems that report unstable inode numbers could make two different files look the same or the same file look different. Regression tests: `tests/integration/test_duplicate_inputs.py` (paths, symlink, hard link, letter case where the file system is case-insensitive, missing file, the inode-less fallback), `tests/e2e/test_cli.py::test_same_file_twice_is_processed_once_b01`; the copy case is an `xfail(strict=True)`. |
 | I-16 | **The summary counts skipped inputs (bug B-02).** Text: `inputs: 2 (failed: 0, skipped: 1)`; JSON: `inputs_skipped` next to `inputs_failed`. `skipped` is always shown, also when it is 0, like `failed`. | Leave `inputs` as given with no further count (first B-01 fix); count only the inputs actually read. | After B-01, `inputs: 2 (failed: 0)` with `lines: 33` looked like a file had been read and lost. `inputs` must stay the number of inputs given, so that it matches the command line, and the breakdown explains the difference. | A new field in the JSON summary; additive, so `schema_version` stays 1 and existing consumers keep working. Regression tests: `tests/integration/test_duplicate_inputs.py::test_same_file_twice_gives_the_same_result_as_once`, `tests/e2e/test_cli.py::test_same_file_twice_is_processed_once_b01`. |
+| I-17 | **Lines of another format are explained (bug B-03).** A line that the input's format rejects is tried against the other registered formats. If it parses as one, it is counted per format, and at the end of the input one `MIXED-FORMAT` warning names the formats and counts, e.g. `12 malformed line(s) are valid syslog-auth lines; the input was read as clf (one format per input), so those lines were not analysed`. The lines stay malformed: they are still counted and reported as `MALFORMED-LINE`, and they are **not** analysed. Works for files and stdin, and with `--strict` (the warning explains the line that stopped the run). The exit code is unaffected. | Per-line format detection, so that both parts are analysed; silently skipping lines of the other format; reporting only generic `MALFORMED-LINE` (v1). | In v1, `cat webserver.log auth.log > mixed.log` lost three auth findings, including SUDO-SENSITIVE-CMD (High), and the 10.0.0.50 escalation to Critical; the 12 auth lines were reported only as generic malformed lines, which doesn't tell the user why or how to fix it. Analysing mixed input per line was ruled out for v1 (D-10, §12) because detection per line is ambiguous and makes the year and timezone assumptions per line. Naming the cause turns a silent false negative into an actionable warning with a cheap change. | The findings in those lines are still missed; the warning only makes that visible (§12). Only malformed lines are checked, so a clean input costs nothing; a very noisy input costs one extra parse per malformed line and other format. Regression tests: `tests/integration/test_mixed_format.py`. |
 
 ---
 
@@ -243,7 +244,7 @@ Common fields of every `Event`: `source` (input name; `<stdin>` for stdin), `lin
 `evidence` (≤ T-19 `EvidenceRef(source, line_no)`), `evidence_count`, `summary` (one sentence), `details` (dict).
 
 `Diagnostic`: `code` (e.g. `MALFORMED-LINE`, `UNKNOWN-FORMAT`, `ASSUMPTION-TIMEZONE`, `ASSUMPTION-YEAR`,
-`YEAR-ROLLOVER`, `TIME-GAP`, `TIME-BACKWARDS`, `SESSION-INCONSISTENT`, `UNRECOGNISED-MESSAGE`, `EMPTY-INPUT`, `DUPLICATE-INPUT`,
+`YEAR-ROLLOVER`, `TIME-GAP`, `TIME-BACKWARDS`, `SESSION-INCONSISTENT`, `UNRECOGNISED-MESSAGE`, `EMPTY-INPUT`, `DUPLICATE-INPUT`, `MIXED-FORMAT`,
 `INCIDENT-EVICTED`, `KEY-EVICTED`), `level` (`warning` | `error`), `source`, `line_no` or None, `message`.
 
 ### 3.4 Parsing approach (with ANALYSIS 4.1 in mind)
@@ -444,6 +445,7 @@ allow = [{ user = "deploy", command = "/bin/systemctl restart nginx" }]
 | The same file given more than once (same device and inode, under any name) | The first occurrence is processed; the others are skipped with a `DUPLICATE-INPUT` warning (I-15) | unaffected |
 | Malformed line (parse fails, invalid IP or timestamp, too long) | `MALFORMED-LINE` warning with file:line (first 100 per input), counted | unaffected |
 | Malformed line with `--strict` | `error` diagnostic; processing stops; incidents and summary for what was processed are printed | 2 |
+| Malformed lines that parse as another registered format (mixed input) | Still `MALFORMED-LINE` and not analysed; one `MIXED-FORMAT` warning per input with the count per format (I-17) | unaffected |
 | Header parses but the message is unknown | Event `OTHER`, counted as `UNRECOGNISED-MESSAGE` | unaffected |
 | Invalid UTF-8 | Decoded with replacement characters; the line is still parsed | unaffected |
 | Timezone or year assumed | `ASSUMPTION-*` warning once per input | unaffected |
@@ -493,7 +495,7 @@ is in [TEST_MATRIX.md](TEST_MATRIX.md).
 | 2.1 spaces and quotes in the request target, line 26 | CLF golden and edge-case unit tests; integration (MALFORMED-LINE at :26) |
 | 2.2 missing year/timezone, padded day, shared PID | time resolver unit tests; no rule uses the PID (review checklist) |
 | D1–D10 | rule boundary tests and the §11 acceptance test |
-| D11, D12 | diagnostics unit tests; integration (SESSION-INCONSISTENT at auth:12) |
+| D11, D12 | diagnostics unit tests; integration (SESSION-INCONSISTENT at auth:12). The D11 malformed-ratio warning is not implemented (§12). |
 | 3.3 correlation, correlation trap | correlator unit tests (172.16.0.20 and 192.168.1.100 at the same second → separate incidents) |
 | 4.1 log injection | username with ` from x port y`, path with `" 200 1` |
 | 4.2 / 4.3 FP/FN | signature corpus (positive, negative, xfail) |
@@ -590,6 +592,13 @@ Order (§5): final severity descending, then `first_seen`. The acceptance test c
 - A 2xx status is used as evidence of success but doesn't prove it (S-03).
 - Year and timezone for syslog are assumptions; a wrong timezone silently shifts correlation (D-04, visible as a warning).
 - Rule windows assume input that is roughly in time order per key (P-04).
+- **Mixed-format input is not analysed** (I-17). An input is read in one format; lines of another format are only
+  reported (`MIXED-FORMAT`, with counts), so findings in them are missed. Pass each log as its own input.
+- **No warning on a high malformed-line ratio** (ANALYSIS D11). ANALYSIS proposed reporting parser health above a
+  configurable ratio of unparsable lines; this was not carried into the design and is not implemented. Malformed
+  lines are counted in the summary and listed (first 100 per input), but an input that is, say, 40% malformed gets no
+  dedicated warning unless the lines parse as another format (`MIXED-FORMAT`). This is a known gap, found in
+  exploratory testing (B-03).
 - **Overlapping content in different files is counted twice** (I-15). Only the same *file* is detected (device and
   inode, under any name, including symlinks, hard links and a different letter case). A rotated or copied log
   (`auth.log` and `auth.log.1` sharing lines, or a copy of a file) is a different file, so shared lines are counted
