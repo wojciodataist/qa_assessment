@@ -170,8 +170,9 @@ Short version; the full list is in [DESIGN.md §12](docs/DESIGN.md#12-future-wor
 - The web log has no user and no POST bodies; a 2xx status suggests, but doesn't prove, success.
 - Syslog year and timezone are assumptions (always reported). A wrong timezone breaks correlation.
 - Thresholds are justified by reasoning, not measured on real traffic. Signature lists can be evaded.
-- A file given twice is processed once (`DUPLICATE-INPUT` warning), but overlapping content in different files
-  (a log and its rotated copy, hard links, a different letter case on macOS) is counted twice.
+- A file given twice is processed once (`DUPLICATE-INPUT` warning), under any name: relative or absolute path,
+  symlink, hard link, or a different letter case on macOS. Overlapping content in *different* files (a log and its
+  rotated copy) is counted twice.
 - Not in scope: follow mode, rotation, `.gz`, RFC 5424, Combined log format, mixed formats on one stdin.
 - Not covered by automated tests: DST transitions, several sshd/sudo message variants (`Invalid user`,
   `message repeated`, `NOT in sudoers`, …), unreadable files, a partial last line while tailing, ordering within one

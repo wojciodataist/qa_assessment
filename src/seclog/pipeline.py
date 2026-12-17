@@ -29,6 +29,23 @@ class _StrictStop(Exception):
     pass
 
 
+def _file_identity(name: str) -> tuple[object, ...]:
+    """The file behind a path, for duplicate detection (I-15).
+
+    Device and inode identify the file itself, so every way of naming it is the same input: `./x`, `a/../x`,
+    absolute and relative paths, symlinks, hard links, and a different letter case on a case-insensitive file
+    system. A path that can't be stat'ed (missing, no permission) falls back to its real path; reading it
+    later reports the error. So does a file system without inode numbers (st_ino == 0).
+    """
+    try:
+        st = os.stat(name)
+    except OSError:
+        return ("path", os.path.realpath(name))
+    if st.st_ino == 0:
+        return ("path", os.path.realpath(name))
+    return ("inode", st.st_dev, st.st_ino)
+
+
 @dataclass
 class Options:
     inputs: list[str]
@@ -99,7 +116,7 @@ class Pipeline:
         files: list[_Prepared] = []
         stdin: list[_Prepared] = []
         year_refs: list[tuple[int, str]] = []
-        seen: dict[str, str] = {}  # real path -> the input name that is processed (I-15)
+        seen: dict[tuple[object, ...], str] = {}  # file identity -> the input name that is processed (I-15)
         for name in self.opt.inputs:
             if name == "-":
                 fmt_name = self.opt.format or self.opt.stdin_format
@@ -108,20 +125,20 @@ class Pipeline:
                     continue
                 stdin.append(_Prepared(StdinSource(self.opt.stdin), REGISTRY[fmt_name]))
                 continue
-            real = os.path.realpath(name)
-            if real in seen:
+            identity = _file_identity(name)
+            if identity in seen:
                 # The same file twice would count every event twice: false threshold findings, duplicate
                 # evidence and malformed-line reports (B-01). Process the first occurrence only.
                 self.diag(
                     Diagnostic(
                         "DUPLICATE-INPUT",
                         DiagLevel.WARNING,
-                        f"same file as input {seen[real]} ({real}); skipped",
+                        f"same file as input {seen[identity]}; skipped",
                         name,
                     )
                 )
                 continue
-            seen[real] = name
+            seen[identity] = name
             source = FileSource(name)
             try:
                 sample = source.head(g["detection_sample_lines"], g["max_line_bytes"])

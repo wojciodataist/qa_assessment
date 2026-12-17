@@ -68,6 +68,30 @@ def test_symlink_to_the_same_file_is_a_duplicate(tmp_path):
     assert [d["source"] for d in duplicates(double)] == [str(link)]
 
 
+def test_hard_link_to_the_same_file_is_a_duplicate(tmp_path):
+    original = tmp_path / "webserver.log"  # hard links can't cross file systems, so link a copy in tmp_path
+    shutil.copyfile(DATA / "webserver.log", original)
+    link = tmp_path / "hard.log"
+    os.link(original, link)
+    assert os.path.realpath(link) != os.path.realpath(original), "a different path, the same file"
+    _, single = analyse([str(original)])
+    _, double = analyse([str(original), str(link)])
+    assert outcome(double) == outcome(single)
+    assert [d["source"] for d in duplicates(double)] == [str(link)]
+
+
+def test_different_letter_case_on_a_case_insensitive_file_system_is_a_duplicate(tmp_path):
+    original = tmp_path / "webserver.log"
+    shutil.copyfile(DATA / "webserver.log", original)
+    variant = tmp_path / "WEBSERVER.log"
+    if not variant.exists():
+        pytest.skip("case-sensitive file system: WEBSERVER.log is a different (missing) file")
+    _, single = analyse([str(original)])
+    _, double = analyse([str(original), str(variant)])
+    assert outcome(double) == outcome(single)
+    assert [d["source"] for d in duplicates(double)] == [str(variant)]
+
+
 def test_missing_file_twice_is_one_error_and_one_duplicate(tmp_path):
     missing = str(tmp_path / "missing.log")
     result, records = analyse([missing, missing, AUTH])
@@ -89,3 +113,16 @@ def test_copy_of_a_file_is_counted_once(tmp_path):
     _, single = analyse([WEB])
     _, double = analyse([WEB, str(copy)])
     assert outcome(double)[0] == outcome(single)[0]
+
+
+def test_file_system_without_inode_numbers_falls_back_to_the_real_path(monkeypatch, tmp_path):
+    """Some file systems report st_ino == 0 for every file; they must not all look like one file."""
+    from seclog import pipeline
+
+    a, b = tmp_path / "a.log", tmp_path / "b.log"
+    a.write_text("x")
+    b.write_text("y")
+    real_stat = os.stat
+    monkeypatch.setattr(pipeline.os, "stat", lambda p: os.stat_result((*real_stat(p)[:1], 0, *real_stat(p)[2:])))
+    assert pipeline._file_identity(str(a)) != pipeline._file_identity(str(b))
+    assert pipeline._file_identity(str(a)) == pipeline._file_identity(f"{tmp_path}/./a.log")
