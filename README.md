@@ -17,6 +17,8 @@ Background documents:
 - [`docs/ANALYSIS.md`](docs/ANALYSIS.md): task and data analysis (formats, anomalies, threats, edge cases).
 - [`docs/DESIGN.md`](docs/DESIGN.md): decisions with alternatives and risks, every default threshold and its
   justification, architecture, test strategy, the expected results on the sample, and known limitations.
+- [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md): every edge case and test level mapped to the tests that cover it, or marked as a gap.
+- [`docs/EXPLORATORY_TESTING.md`](docs/EXPLORATORY_TESTING.md): my manual verification and exploratory testing: 5 bugs found, fixed and retested.
 
 ## Quick start
 
@@ -179,8 +181,22 @@ Short version; the full list is in [DESIGN.md §12](docs/DESIGN.md#12-future-wor
   second, and a guard that a log gap never lowers severity. Interleaved keys and cooldown are not tested for every rule.
   The perf job doesn't upload its results, and CI has not run on Linux yet. Details:
   [TEST_MATRIX.md](docs/TEST_MATRIX.md) and [DESIGN.md §12](docs/DESIGN.md#12-future-work-and-known-limitations).
+- A file that mixes formats is read as one format; lines of the other format are not analysed. They are counted as 
+  malformed and explained by a `MIXED-FORMAT` warning. A warning on a high malformed-line ratio (ANALYSIS D11) is not implemented.
 
-## AI usage
+## How I worked with AI
 
-This project was developed with an AI assistant (Claude Code). The conversation transcript is included with
-the submission as required by the task; see `AI_TRANSCRIPT.md` (added by the author).
+I used two AI assistants, with different roles:
+
+- **Coding agent (Claude Code):** analysed the task and data, wrote ANALYSIS.md and DESIGN.md with me, and implemented the tool and the tests.
+  Transcript: [`docs/ai/agent-chat.md`](docs/ai/agent-chat.md).
+- **Planning and review assistant (Claude, chat):** helped me draft prompts for the agent, review its output and plan my verification and manual testing.
+  Transcript: [`docs/ai/assistant-chat.md`](docs/ai/assistant-chat.md).
+
+My part:
+
+- **Decisions:** scope (batch + stdin, no follow mode), output and exit codes, the 90% coverage gate, how duplicate inputs are handled, and which gaps to close vs. document.
+- **Verification:** I reproduced the agent's claims instead of trusting them. This revealed a coverage measurement bug (`cli.py` at 0% despite 18 E2E tests), a gate lowered for the wrong reason, and deviations from the design that the agent had not reported.
+- **Manual exploratory testing:** 6 tests, 5 bugs found (1 High, 2 Medium, 2 Low), all fixed with regression tests and retested. See [`docs/EXPLORATORY_TESTING.md`](docs/EXPLORATORY_TESTING.md).
+
+What I learned: AI output is a draft, not a result. Every claim (test counts, coverage, "matches the design") has to be reproduced.
