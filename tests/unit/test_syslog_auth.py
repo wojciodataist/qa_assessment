@@ -46,9 +46,7 @@ def test_failed_password_fields():
 
 
 def test_invalid_user_and_two_digit_day():
-    ev = parse(
-        "Jul 13 10:00:09 server sshd[1]: Failed password for invalid user test from 203.0.113.5 port 1 ssh2"
-    )
+    ev = parse("Jul 13 10:00:09 server sshd[1]: Failed password for invalid user test from 203.0.113.5 port 1 ssh2")
     assert ev.kind == AuthKind.FAILED_PASSWORD_INVALID_USER
     assert ev.user == "test"
     assert ev.timestamp.day == 13
@@ -74,8 +72,7 @@ def test_publickey_with_key_suffix_and_ipv6():
 
 def test_sudo_fields():
     ev = parse(
-        "Jul  3 10:00:15 server sudo: johndoe : TTY=pts/0 ; PWD=/home/johndoe ; USER=root ; "
-        "COMMAND=/bin/sh -c 'a ; b'"
+        "Jul  3 10:00:15 server sudo: johndoe : TTY=pts/0 ; PWD=/home/johndoe ; USER=root ; COMMAND=/bin/sh -c 'a ; b'"
     )
     assert ev.kind == AuthKind.SUDO_COMMAND
     assert (ev.user, ev.run_as, ev.tty, ev.pwd) == ("johndoe", "root", "pts/0", "/home/johndoe")

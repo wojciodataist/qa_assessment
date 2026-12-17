@@ -66,9 +66,7 @@ def test_parsers_never_raise(fmt, line):
 
 @given(
     ip=st.ip_addresses().map(str),
-    path=st.text(
-        alphabet=st.characters(blacklist_categories=("Cc", "Cs"), blacklist_characters="\n\r"), max_size=40
-    ),
+    path=st.text(alphabet=st.characters(blacklist_categories=("Cc", "Cs"), blacklist_characters="\n\r"), max_size=40),
     status=st.integers(100, 599),
     size=st.integers(0, 10**9),
 )

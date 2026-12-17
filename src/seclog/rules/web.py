@@ -222,9 +222,7 @@ class WebRate(_WebRule):
         if entries is None or len(entries) < self.threshold:
             return []
         self.state.clear(key)
-        return [
-            self.ip_match(ev, entries, f"{len(entries)} requests to {ev.method} {path}", count=len(entries))
-        ]
+        return [self.ip_match(ev, entries, f"{len(entries)} requests to {ev.method} {path}", count=len(entries))]
 
 
 class WebRateLimited(_WebRule):

@@ -11,9 +11,7 @@ from seclog.model import Event, LogType, ParseError
 
 MONTHS = {
     m: i
-    for i, m in enumerate(
-        ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), start=1
-    )
+    for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), start=1)
 }
 
 # (month, day, hour, minute, second) -> aware UTC datetime. Raises ValueError for impossible dates.

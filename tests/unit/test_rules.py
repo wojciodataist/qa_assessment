@@ -153,9 +153,7 @@ def test_sqli_negative(target):
     assert "WEB-SQLI" not in ids(run([web(0, target=target, status=200, method="GET")])[0])
 
 
-@pytest.mark.xfail(
-    strict=True, reason="known false positive (ANALYSIS 4.2): SQL words in a legitimate search"
-)
+@pytest.mark.xfail(strict=True, reason="known false positive (ANALYSIS 4.2): SQL words in a legitimate search")
 def test_sqli_known_false_positive_search_about_sql():
     assert "WEB-SQLI" not in ids(run([web(0, target="/search?q=how to union select in sql", status=200)])[0])
 
@@ -274,9 +272,7 @@ def test_evidence_is_capped_but_counted():
 
 def test_ip_allowlist_suppresses_findings_and_counts_events():
     cfg = config(general__allow_ips=["10.0.0.0/24"])
-    found, engine = run(
-        [web(0, path="/.env", status=404), web(1, ip="10.0.1.1", path="/.env", status=404)], cfg
-    )
+    found, engine = run([web(0, path="/.env", status=404), web(1, ip="10.0.1.1", path="/.env", status=404)], cfg)
     assert [f.src_ip for f in found] == ["10.0.1.1"]
     assert engine.allowlisted_events == 1
 
