@@ -59,7 +59,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | Directory as input | ⚠️ Partial | `unit/test_detect_and_inputs.py::test_file_source_errors` (input layer only, not a full run) |
 | Unreadable file (permissions) | ❌ | — |
 | Rotated or `.gz` files | — Out of scope | DESIGN §12. |
-| Both formats in one file (web + auth concatenated, also on stdin) | ✅ (bug B-03) | `integration/test_mixed_format.py::test_web_then_auth_in_one_file_gives_one_mixed_format_warning`, `::test_auth_then_web_names_the_other_format`, `::test_mixed_stdin_is_reported_too`, `::test_plain_garbage_is_not_mixed_format`. The lines of the other format are reported, not analysed (DESIGN §12, I-17). |
+| Both formats in one file (web + auth concatenated, also on stdin) | ✅ (bug B-03) | `integration/test_mixed_format.py::test_web_then_auth_in_one_file_gives_one_mixed_format_warning`, `::test_auth_then_web_names_the_other_format`, `::test_mixed_stdin_is_reported_too`, `::test_plain_garbage_is_not_mixed_format`, `::test_overlong_line_is_malformed_but_not_mixed_format`. The lines of the other format are reported, not analysed (DESIGN §12, I-17). |
 | Unknown format | ✅ | `e2e/test_cli.py::test_unknown_format_is_error_for_that_file_only`, `unit/test_detect_and_inputs.py::test_unknown_and_empty`, `::test_detection_tolerates_a_few_malformed_lines` |
 | Same file given twice, under any name (same path, `./`, `..`, absolute, symlink, hard link, letter case) | ✅ (bugs B-01, B-02: skipped count in the summary) | `integration/test_duplicate_inputs.py::test_same_file_twice_gives_the_same_result_as_once` [5], `::test_warning_names_the_input_that_was_processed`, `::test_symlink_to_the_same_file_is_a_duplicate`, `::test_hard_link_to_the_same_file_is_a_duplicate`, `::test_different_letter_case_on_a_case_insensitive_file_system_is_a_duplicate` (skipped on a case-sensitive file system, e.g. Linux CI), `::test_missing_file_twice_is_one_error_and_one_duplicate`, `::test_file_system_without_inode_numbers_falls_back_to_the_real_path`, `e2e/test_cli.py::test_same_file_twice_is_processed_once_b01` |
 | Overlapping content in different files (rotated or copied logs) | ✅ (documented limitation) | `integration/test_duplicate_inputs.py::test_copy_of_a_file_is_counted_once` (`xfail(strict=True)`, DESIGN §12) |
@@ -134,16 +134,16 @@ artefact. The workflow has not run on GitHub yet.
 
 ## 3. Code not exercised by the default run
 
-Branch coverage of the default run (`pytest --cov`): **96.8%** (gate 90%). Uncovered code in the modules that
+Branch coverage of the default run (`pytest --cov`): **96.9%** (gate 90%). Uncovered code in the modules that
 handle input, output and errors:
 
 | Location | What it does | Why it isn't covered |
 |---|---|---|
-| `pipeline.py:124–125` | Rejects stdin without a format inside the pipeline. | Defensive: the CLI rejects it first (`e2e/test_cli.py::test_usage_errors_exit_2`). |
-| `pipeline.py:188` | Prints year warnings (e.g. YEAR-CONFLICT) in a run. | Only unit-tested in `unit/test_timeutil.py::test_resolve_year_precedence`. |
-| `pipeline.py:198` | KEY-EVICTED / LATE-EVENTS warning at the end of a run. | 🧪 Perf only (`perf/test_perf.py::test_key_caps_hold_with_many_unique_ips`). |
-| `pipeline.py:283` | A read error after format detection succeeded. | ❌ Not covered. |
-| `pipeline.py:305` | TIME-BACKWARDS total at the end of an input. | ❌ Not covered. |
+| `pipeline.py:140–141` | Rejects stdin without a format inside the pipeline. | Defensive: the CLI rejects it first (`e2e/test_cli.py::test_usage_errors_exit_2`). |
+| `pipeline.py:205` | Prints year warnings (e.g. YEAR-CONFLICT) in a run. | Only unit-tested in `unit/test_timeutil.py::test_resolve_year_precedence`. |
+| `pipeline.py:215` | KEY-EVICTED / LATE-EVENTS warning at the end of a run. | 🧪 Perf only (`perf/test_perf.py::test_key_caps_hold_with_many_unique_ips`). |
+| `pipeline.py:304` | A read error after format detection succeeded. | ❌ Not covered. |
+| `pipeline.py:337` | TIME-BACKWARDS total at the end of an input. | ❌ Not covered. |
 | `cli.py:51` | `--year` out of range. | ❌ Not covered. |
 | `cli.py:91–95` | Internal-error handler and `--debug` re-raise. | ❌ Not covered. |
-| `report/__init__.py:163` | Text-output line for findings dropped by `max_findings_per_incident`. | The cap is tested (`unit/test_correlate_monitor_report.py::test_caps_are_counted`); this line of text isn't. |
+| `report/__init__.py:181` | Text-output line for findings dropped by `max_findings_per_incident`. | The cap is tested (`unit/test_correlate_monitor_report.py::test_caps_are_counted`); this line of text isn't. |

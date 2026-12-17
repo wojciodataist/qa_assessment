@@ -46,3 +46,13 @@ def test_mixed_stdin_is_reported_too(tmp_path):
 def test_plain_garbage_is_not_mixed_format():
     _, records = analyse([WEB, AUTH])  # line 26 of the sample is not a line of any format
     assert warnings(records, "MIXED-FORMAT") == []
+
+
+def test_overlong_line_is_malformed_but_not_mixed_format(tmp_path):
+    """A line over max_line_bytes has no text to identify, so it can't count as another format."""
+    path = tmp_path / "web.log"
+    auth_line = (DATA / "auth.log").read_text().splitlines()[0]
+    path.write_text((DATA / "webserver.log").read_text() + auth_line + " " + "x" * 70_000 + "\n")
+    _, records = analyse([str(path)])
+    assert warnings(records, "MIXED-FORMAT") == []
+    assert by_type(records, "summary")[0]["malformed"] == 2  # line 26 and the overlong line
