@@ -19,4 +19,4 @@ jobs:
           ruff check .
           ruff format --check .
       - name: Test
-        run: pytest -m "not perf" --cov --cov-report=term-missing
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=85

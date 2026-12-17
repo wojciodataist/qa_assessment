@@ -24,7 +24,7 @@ seclog = ["defaults.toml"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m \"not perf\""
 markers = [
     "perf: performance tests on generated data (not part of the default run)",
     "posix: tests that need POSIX signals",

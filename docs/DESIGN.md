@@ -139,6 +139,18 @@ The justifications are reasoning from common practice; there was no labelled pro
 
 | ID | Decision | Alternatives considered | Rationale | Consequences / risks |
 |---|---|---|---|---|
+| I-01 | Sliding windows keep up to **max(threshold, T-19 evidence cap)** entries per key, not exactly N (a change to P-04). | Exactly N entries. | With N = 3 (T-03), the evidence of a 4-failure burst would lose its first failure (sample: webserver.log:3–7 would become 4–7). | At most 20 timestamps per key and rule; memory is still bounded. |
+| I-02 | **A more severe match is never suppressed** by the cooldown (e.g. SQLi that returned 500, then 200). | Suppress regardless of severity. | A cooldown must not hide an escalation from "attempt" to "success". | Possibly two findings for one key and rule within the cooldown. |
+| I-03 | Cooldown is measured from the log time when the finding **fired**; suppressed matches don't extend it. | A sliding cooldown. | A sliding cooldown would hide an attack that never pauses. | Sustained attack: a new finding every T-15 seconds. |
+| I-04 | **Blank lines** are skipped and counted (`blank` in the summary); they are not malformed and don't trigger `--strict`. | Treat as malformed. | Blank lines carry no data, and treating them as malformed would make `--strict` fragile. | None known. |
+| I-05 | `ASSUMPTION-TIMEZONE` / `ASSUMPTION-YEAR` are reported for **every** syslog input, naming where the value came from (default, config, `--timezone`, `--year`, another log). | Warn only for defaults. | The log itself never carries the value; the user should always see what was used. | One or two warnings per syslog input even when the value was given explicitly. |
+| I-06 | `max_incidents` limits the number of **keys** (IP/user groups) kept; `max_findings_per_incident` limits findings per key. | Limit incidents after splitting. | Incidents are built only at the end (D-09), so the bound has to be on what is kept while processing. | A key whose findings later split into several incidents counts once toward the cap. |
+| I-07 | Reporters live in one module (`report/__init__.py`) instead of `report/text.py` + `report/jsonl.py`. | Two modules. | Both are small and share the serialisation helpers. | None. |
+| I-08 | **SIGINT/SIGTERM handling (P-10) is in the MVP** and tested. | Leave for later. | It was cheap once the pipeline caught `KeyboardInterrupt`, and it is needed for D-09 in continuous mode. | Signal tests are POSIX-only. |
+| I-09 | CI coverage gate **85 %** (branch, in-process) instead of 90 %. | 90 %. | The first measurement was 88 %; the end-to-end tests run the CLI in a subprocess and don't count toward coverage, although they cover the CLI paths. | Slightly lower gate; it can be raised once subprocess coverage is collected. |
+| I-10 | Watchlist executables are anchored to the **first token** of the sudo command (`^(\S*/)?passwd(\s\|$)`), not `(^\|/)name` as in the §4 example. | `(^\|/)name`. | `(^\|/)passwd` matches `cat /etc/passwd`, a false positive found by the corpus test. | `sudo env bash` style wrappers are not matched (§12). |
+| I-11 | sshd methods other than password (`Failed publickey`, `keyboard-interactive`) produce events of kind `OTHER`, not used by the brute-force rules. | Count every failed method. | Matches the sample formats; other methods are listed in §12. | Key-based or PAM brute force is not detected. |
+| I-12 | ruff line length 120; E501 is disabled for tests (log lines are long). | 88/110. | Readability of long log-line literals. | None. |
 
 ---
 
@@ -274,8 +286,8 @@ failure statuses (default `[401]`) and `exclude_paths` for WEB-RATE are configur
 **Matching rules:**
 - Login paths and `exclude_paths` match the decoded path exactly (query removed, trailing `/` ignored).
 - Sensitive paths match as a prefix at a path-segment boundary (`/wp-admin` matches `/wp-admin/x`, not `/wp-adminx`).
-- Watchlist entries are regular expressions over the `COMMAND` string. Defaults that name executables match the
-  basename only (e.g. `(^|/)(ba|z)?sh(\s|$)`), so `/bin/systemctl` doesn't match `sh` and `cat /etc/passwd` doesn't match `passwd`.
+- Watchlist entries are regular expressions over the `COMMAND` string. Defaults that name executables are anchored
+  to the first token of the command (e.g. `^(\S*/)?(ba|z)?sh(\s|$)`, I-10), so `/bin/systemctl` doesn't match `sh` and `cat /etc/passwd` doesn't match `passwd`.
 
 **What the engine applies to every rule:** IP allowlist (P-06) → the rule's own logic → cooldown (P-02) → key cap (T-17).
 
@@ -459,7 +471,7 @@ Everything skipped is counted in the summary.
 
 - On push and PR: ruff (lint + format check) and pytest (unit, integration, e2e) with coverage,
   on Python 3.12, ubuntu-latest (MVP, P-11). mypy and a wider OS/version matrix are nice-to-haves.
-- Coverage gate: ≥ 90% branch coverage overall (adjusted after the first measurement if justified, and documented).
+- Coverage gate: ≥ 85% branch coverage, in-process (I-09; the first measurement was 88%).
 - The performance job runs manually (`workflow_dispatch`) and weekly. It is not a merge gate, because timings on shared CI runners
   vary too much; it uploads the results as an artefact.
 
