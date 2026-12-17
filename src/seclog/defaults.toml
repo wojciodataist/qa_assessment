@@ -1,0 +1,127 @@
+# seclog built-in defaults.
+# Every value is justified in docs/DESIGN.md §2.4 (IDs T-xx) and can be overridden with --config.
+# Signatures and watchlists are Python regular expressions (TOML literal strings: '...').
+
+[general]
+timezone = "UTC"                       # D-04: auth.log has no timezone; assumption is shown as a warning
+correlation_window_seconds = 600       # T-13: same as the brute-force window
+cooldown_seconds = 300                 # T-15: at most 12 findings/hour per rule and key
+max_line_bytes = 65536                 # T-16: well above common request-line limits (~8 KiB)
+max_tracked_keys = 100000              # T-17: bounds memory per rule; LRU eviction is counted
+max_incidents = 10000                  # T-18: bounds memory of the end-of-run incident list
+max_findings_per_incident = 100        # T-18
+max_evidence_per_finding = 20          # T-19
+detection_sample_lines = 20            # T-14: first N non-empty lines are used for detection
+detection_min_ratio = 0.5              # T-14: share of sample lines a format must parse
+max_malformed_reports_per_input = 100  # P-07: per-line diagnostics; the summary always has the count
+time_gap_seconds = 300                 # T-20: gap between consecutive events of one input; 0 disables
+allow_ips = []                         # P-06: CIDR list; activity from these produces no findings
+
+[web]
+# Shared by web_brute_force and web_brute_success. Exact match on the decoded path
+# (query removed, trailing "/" ignored).
+login_paths = ["/login", "/signin", "/sign-in", "/user/login", "/auth/login", "/api/login", "/api/auth", "/wp-login.php"]
+failure_statuses = [401]               # 403 on a login form is often CSRF, not a wrong password
+
+[rules.web_brute_force]                # D1
+enabled = true
+severity = "medium"
+threshold = 5                          # T-01: fail2ban default maxretry
+window_seconds = 600                   # T-01: fail2ban default findtime (10 min)
+
+[rules.web_brute_success]              # D2
+enabled = true
+severity = "high"
+min_failures = 3                       # T-03: 1-2 typos before success are normal, 3+ are not
+window_seconds = 600                   # T-03: same window as brute force
+
+[rules.ssh_brute_force]                # D3
+enabled = true
+severity = "medium"
+threshold = 5                          # T-02: fail2ban default maxretry
+window_seconds = 600                   # T-02: fail2ban default findtime
+
+[rules.ssh_brute_success]              # D2
+enabled = true
+severity = "high"
+min_failures = 3                       # T-03
+window_seconds = 600                   # T-03: same window as brute force
+
+[rules.ssh_user_enum]                  # D4
+enabled = true
+severity = "medium"
+threshold = 3                          # T-04: own name + one variant is normal; 3+ distinct names is a wordlist
+window_seconds = 600                   # T-04: same window as brute force
+
+[rules.web_path_traversal]             # D5, T-05: one match is enough (browsers normalise ../)
+enabled = true
+severity = "medium"                    # S-03: 4xx/5xx = attempt, probably blocked
+severity_if_success = "high"           # S-03: 2xx/3xx = may have reached the file system
+signatures = [
+  '\.\./',
+  '\.\.\\',
+  '/etc/(passwd|shadow|group)\b',
+  '\b(boot|win)\.ini\b',
+  '\x00',
+]
+
+[rules.web_sqli]                       # D6, T-06: combinations, never a lone apostrophe (O'Brien)
+enabled = true
+severity = "medium"
+severity_if_success = "high"           # S-03: 2xx = the payload reached the application
+signatures = [
+  'union(\s|/\*.*?\*/)+(all(\s|/\*.*?\*/)+)?select',
+  ';\s*(drop|delete|insert|update|alter|truncate|create)\s',
+  "'\\s*(or|and)\\s+'?\\w+'?\\s*=\\s*'?\\w+",
+  '\bor\s+1\s*=\s*1\b',
+  '\b(sleep|benchmark|pg_sleep)\s*\(',
+  'waitfor\s+delay',
+  'information_schema',
+]
+
+[rules.web_forbidden_probe]            # D7
+enabled = true
+severity = "medium"
+threshold = 5                          # T-07
+window_seconds = 300                   # T-07: 5 minutes
+statuses = [403]
+
+[rules.web_scan]                       # D8
+enabled = true
+severity = "medium"
+threshold = 10                         # T-08: distinct paths; broken links repeat the same few paths
+window_seconds = 60                    # T-08: scanners do tens-thousands of paths per minute
+statuses = [404]
+
+[rules.web_sensitive_path]             # D8, T-09: prefix match at a path-segment boundary
+enabled = true
+severity = "low"                       # S-03: reconnaissance
+severity_if_success = "high"           # S-03: 2xx = a secret or admin panel may be exposed
+paths = ["/.env", "/.git", "/config.php", "/phpmyadmin", "/wp-admin", "/wp-login.php", "/administrator", "/server-status", "/.aws/credentials"]
+
+[rules.web_rate]                       # D9
+enabled = true
+severity = "medium"
+threshold = 10                         # T-10: same method + path; ~1 req/s sustained is beyond interactive use
+window_seconds = 10                    # T-10: 10 requests in 10 s
+exclude_paths = []                     # e.g. polling endpoints
+
+[rules.web_rate_limited]               # D9, T-11: the server already judged the client abusive
+enabled = true
+severity = "low"
+statuses = [429]
+
+[rules.sudo_sensitive_cmd]             # D10, T-12
+enabled = true
+severity = "high"
+# Matched (search) against the sudo COMMAND. Executables are anchored to the first token,
+# so "cat /etc/passwd" does not match "passwd" and "/bin/systemctl" does not match "sh".
+watchlist = [
+  '/etc/(shadow|gshadow|sudoers)\b',
+  '^(\S*/)?visudo(\s|$)',
+  '^(\S*/)?(passwd|useradd|usermod|userdel|chpasswd)(\s|$)',
+  '^(\S*/)?chmod\s+(\S*\+s|[2-7][0-7]{3})(\s|$)',
+  '^(\S*/)?(sh|bash|zsh|dash|su)(\s|$)',
+  '^(\S*/)?(nc|ncat|netcat)(\s|$)',
+]
+allow = []                             # P-06: [{ user = "deploy", command = "/bin/systemctl restart nginx" }]
