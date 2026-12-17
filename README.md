@@ -23,7 +23,7 @@ Background documents:
 ## Quick start
 
 ```bash
-git clone <this repository> && cd <repository>
+git clone https://github.com/wojciodataist/qa_assessment.git && cd qa_assessment
 python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 .venv/bin/seclog data/webserver.log data/auth.log
 ```
@@ -179,7 +179,7 @@ Short version; the full list is in [DESIGN.md §12](docs/DESIGN.md#12-future-wor
 - Not covered by automated tests: DST transitions, several sshd/sudo message variants (`Invalid user`,
   `message repeated`, `NOT in sudoers`, …), unreadable files, a partial last line while tailing, ordering within one
   second, and a guard that a log gap never lowers severity. Interleaved keys and cooldown are not tested for every rule.
-  The perf job doesn't upload its results, and CI has not run on Linux yet. Details:
+  The perf job doesn't upload its results. Details:
   [TEST_MATRIX.md](docs/TEST_MATRIX.md) and [DESIGN.md §12](docs/DESIGN.md#12-future-work-and-known-limitations).
 - A file that mixes formats is read as one format; lines of the other format are not analysed. They are counted as 
   malformed and explained by a `MIXED-FORMAT` warning. A warning on a high malformed-line ratio (ANALYSIS D11) is not implemented.
