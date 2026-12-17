@@ -167,7 +167,8 @@ class TextReporter(_Base):
         sev = s["findings_by_severity"]
         text = (
             "\n== Summary ==\n"
-            f"inputs: {s['inputs']} (failed: {s['inputs_failed']})  lines: {s['lines']}  parsed: {s['parsed']}  "
+            f"inputs: {s['inputs']} (failed: {s['inputs_failed']}, skipped: {s['inputs_skipped']})  "
+            f"lines: {s['lines']}  parsed: {s['parsed']}  "
             f"malformed: {s['malformed']}  blank: {s['blank']}  unrecognised: {s['unrecognised']}\n"
             f"findings: {s['findings']} (critical {sev['critical']}, high {sev['high']}, "
             f"medium {sev['medium']}, low {sev['low']})  suppressed: {s['suppressed']}  "

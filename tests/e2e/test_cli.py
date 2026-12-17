@@ -45,9 +45,10 @@ def test_same_file_twice_is_processed_once_b01():
     once = seclog("data/webserver.log", cwd=ROOT)
     twice = seclog("data/webserver.log", "./data/webserver.log", cwd=ROOT)
     assert twice.returncode == once.returncode == 1
-    assert twice.stdout == once.stdout.replace("inputs: 1 (failed: 0)", "inputs: 2 (failed: 0)").replace(
-        "diagnostics: 1", "diagnostics: 2"
-    )
+    assert "inputs: 1 (failed: 0, skipped: 0)" in once.stdout
+    assert twice.stdout == once.stdout.replace(
+        "inputs: 1 (failed: 0, skipped: 0)", "inputs: 2 (failed: 0, skipped: 1)"
+    ).replace("diagnostics: 1", "diagnostics: 2")
     assert "findings: 5 " in twice.stdout
     assert twice.stderr.count("[MALFORMED-LINE]") == 1
     assert "warning: ./data/webserver.log: " in twice.stderr and "[DUPLICATE-INPUT]" in twice.stderr

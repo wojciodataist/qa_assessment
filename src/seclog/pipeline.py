@@ -91,6 +91,7 @@ class Pipeline:
         self.result = RunResult()
         self.errors = 0
         self.inputs_failed = 0
+        self.inputs_skipped = 0  # duplicates (I-15, B-02)
         self.counts: Counter[str] = Counter()
         g = self.cfg.general
         self.engine = RuleEngine(self.cfg, self._on_finding)
@@ -127,6 +128,7 @@ class Pipeline:
                 continue
             identity = _file_identity(name)
             if identity in seen:
+                self.inputs_skipped += 1
                 # The same file twice would count every event twice: false threshold findings, duplicate
                 # evidence and malformed-line reports (B-01). Process the first occurrence only.
                 self.diag(
@@ -316,6 +318,7 @@ class Pipeline:
         return {
             "inputs": len(self.opt.inputs),
             "inputs_failed": self.inputs_failed,
+            "inputs_skipped": self.inputs_skipped,
             "lines": self.counts["lines"],
             "parsed": self.counts["parsed"],
             "malformed": self.counts["malformed"],

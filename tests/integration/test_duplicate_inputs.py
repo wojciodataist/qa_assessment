@@ -43,6 +43,11 @@ def test_same_file_twice_gives_the_same_result_as_once(monkeypatch, once, twice)
     assert double.exit_code == single.exit_code, "the warning doesn't change the exit code"
     skipped = [name for name in twice[len(once) :]]
     assert [d["source"] for d in duplicates(double_records)] == skipped
+    # B-02: the summary shows how many inputs were given and how many of them were skipped.
+    (single_summary,) = by_type(single_records, "summary")
+    (double_summary,) = by_type(double_records, "summary")
+    assert (single_summary["inputs"], single_summary["inputs_skipped"]) == (len(once), 0)
+    assert (double_summary["inputs"], double_summary["inputs_skipped"]) == (len(twice), len(skipped))
     for d in duplicates(double_records):
         assert d["level"] == "warning" and d["line"] is None
         assert "skipped" in d["message"]
