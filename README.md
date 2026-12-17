@@ -116,7 +116,7 @@ Expected results on the sample, including which rules **do not** fire with the d
 | WEB-FORBIDDEN-PROBE | Repeated 403s | 5 in 5 min |
 | WEB-SCAN | Many distinct 404 paths | 10 in 1 min |
 | WEB-SENSITIVE-PATH | `/.env`, `/.git`, `/phpmyadmin`, `/wp-admin`, … | 1 request |
-| WEB-RATE | Requests to one endpoint | 10 in 10 s |
+| WEB-RATE | Requests to one path, any HTTP method | 10 in 10 s |
 | WEB-RATE-LIMITED | 429 responses | 1 |
 | SUDO-SENSITIVE-CMD | sudo on `/etc/shadow`, shells, `passwd`, setuid `chmod`, `nc`, … | 1 |
 

@@ -81,6 +81,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | Expected automation (`deploy` with sudo) | ✅ | `unit/test_rules.py::test_sudo_allowlist_exact_user_and_command`, `::test_sudo_watchlist_negative` [4] |
 | Legitimate 429 bursts | ✅ | `unit/test_rules.py::test_severity_depends_on_status` [7] (WEB-RATE-LIMITED is Low) |
 | 404s from broken links | ✅ | `unit/test_rules.py::test_scan_counts_distinct_paths_only` |
+| Page load fetching many assets (WEB-RATE) | ✅ | `unit/test_rules.py::test_rate_never_combines_different_paths`, `::test_rate_excluded_path` |
 | Log gap from a planned restart must not suppress or lower findings | ❌ | The tool has no logic that lowers severity; no test guards that. |
 
 ### 4.3 False-negative risks
@@ -91,6 +92,7 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | Slow attacks across windows | ✅ (documents the miss) | `unit/test_rules.py::test_web_brute_success_failures_outside_window_do_not_count`, `::test_threshold_boundaries` (window + 1 s) |
 | Distributed attacks (many IPs) | — Out of scope | No rule (DESIGN §12). |
 | Encoded / obfuscated payloads | ✅ | `unit/test_rules.py::test_sqli_positive` [9], `::test_traversal_positive` [5], `unit/test_clf.py::test_split_request_and_decoding` |
+| Evading WEB-RATE by rotating HTTP methods | ✅ (bug B-05) | `unit/test_rules.py::test_rate_counts_per_path_regardless_of_method`, `::test_rate_with_one_method_names_it` |
 | POST bodies not logged | — Not testable | The data isn't in the log. |
 | 200 vs 4xx meaning | ✅ | `unit/test_rules.py::test_severity_depends_on_status` [7] |
 | Malformed lines dropped silently | ✅ | `integration/test_acceptance.py::test_diagnostics`, `integration/test_pipeline_counts.py::test_malformed_reports_are_capped_but_all_are_counted` [3], `e2e/test_cli.py::test_strict_stops_at_first_malformed_line` |

@@ -219,12 +219,17 @@ class WebRate(_WebRule):
         path = normalise_path(ev.path)
         if path in self.exclude:
             return []
-        key = (ev.src_ip, ev.method, path)
-        entries = self.state.add(key, ev.timestamp, ev.ref)
+        # Per IP and path, regardless of method (T-10, B-05): rotating methods must not split the count.
+        key = (ev.src_ip, path)
+        entries = self.state.add(key, ev.timestamp, (ev.method, ev.ref))
         if entries is None or len(entries) < self.threshold:
             return []
         self.state.clear(key)
-        return [self.ip_match(ev, entries, f"{len(entries)} requests to {ev.method} {ev.raw_path}", count=len(entries))]
+        methods = list(dict.fromkeys(method for _, (method, _) in entries))
+        target = (
+            f"{methods[0]} {ev.raw_path}" if len(methods) == 1 else f"{ev.raw_path} (methods: {', '.join(methods)})"
+        )
+        return [self.ip_match(ev, entries, f"{len(entries)} requests to {target}", count=len(entries), methods=methods)]
 
 
 class WebRateLimited(_WebRule):

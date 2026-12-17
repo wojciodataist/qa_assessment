@@ -114,6 +114,32 @@ def test_scan_counts_distinct_paths_only():
     assert "WEB-SCAN" not in ids(found)
 
 
+ROTATED_METHODS = ["GET", "POST", "PUT", "DELETE", "HEAD"]
+
+
+def test_rate_counts_per_path_regardless_of_method():
+    """B-05 (E-04): rotating HTTP methods must not split the count and evade WEB-RATE (T-10)."""
+    cfg = config()
+    n = cfg.rule("web_rate")["threshold"]
+    events = [web(i * 0.5, path="/api/users", status=200, method=ROTATED_METHODS[i % 5]) for i in range(n)]
+    (f,) = only(run(events, cfg)[0], "WEB-RATE")
+    assert f.summary == f"{n} requests to /api/users (methods: GET, POST, PUT, DELETE, HEAD)"
+    assert [r.line for r in f.evidence] == [e.ref.line for e in events]
+
+
+def test_rate_with_one_method_names_it():
+    cfg = config()
+    n = cfg.rule("web_rate")["threshold"]
+    (f,) = only(run([web(i * 0.5, path="/api/users", status=200) for i in range(n)], cfg)[0], "WEB-RATE")
+    assert f.summary == f"{n} requests to POST /api/users"
+
+
+def test_rate_never_combines_different_paths():
+    """A page load fetches many assets: different paths are counted separately (T-10)."""
+    events = [web(i * 0.1, path=f"/static/a{i}.js", status=200, method="GET") for i in range(50)]
+    assert "WEB-RATE" not in ids(run(events)[0])
+
+
 def test_rate_excluded_path():
     cfg = config(rules__web_rate__exclude_paths=["/poll"])
     found, _ = run([web(0.1 * i, path="/poll", status=200) for i in range(20)], cfg)

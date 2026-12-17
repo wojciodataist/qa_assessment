@@ -102,7 +102,7 @@ paths = ["/.env", "/.git", "/config.php", "/phpmyadmin", "/wp-admin", "/wp-login
 [rules.web_rate]                       # D9
 enabled = true
 severity = "medium"
-threshold = 10                         # T-10: same method + path; ~1 req/s sustained is beyond interactive use
+threshold = 10                         # T-10: same path, any method; ~1 req/s sustained is beyond interactive use
 window_seconds = 10                    # T-10: 10 requests in 10 s
 exclude_paths = []                     # e.g. polling endpoints
 
