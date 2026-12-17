@@ -29,10 +29,10 @@ _PROTOCOL = re.compile(r"^HTTP/\d(?:\.\d)?$")
 def parse_clf_time(text: str) -> datetime:
     m = _TS.match(text)
     if not m:
-        raise ValueError(f"bad timestamp {text!r}")
+        raise ValueError(f"bad timestamp '{text}'")
     day, mon, year, hh, mm, ss, sign, oh, om = m.groups()
     if mon not in MONTHS:
-        raise ValueError(f"bad month {mon!r}")
+        raise ValueError(f"bad month '{mon}'")
     offset = timedelta(hours=int(oh), minutes=int(om))
     tz = timezone(offset if sign == "+" else -offset)
     local = datetime(int(year), MONTHS[mon], int(day), int(hh), int(mm), int(ss), tzinfo=tz)
@@ -71,7 +71,7 @@ class ClfFormat:
         try:
             ip = ipaddress.ip_address(m["host"])
         except ValueError:
-            return ParseError(f"invalid client IP {m['host']!r}")
+            return ParseError(f"invalid client IP '{m['host']}'")
         try:
             ts = parse_clf_time(m["ts"])
         except ValueError as exc:

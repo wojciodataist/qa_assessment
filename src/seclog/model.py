@@ -85,6 +85,11 @@ class HttpRequestEvent(Event):
     status: int
     size: int | None
 
+    @property
+    def raw_path(self) -> str:
+        """The path exactly as logged (not decoded), without the query: for messages (I-18)."""
+        return self.target.partition("?")[0]
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AuthEvent(Event):

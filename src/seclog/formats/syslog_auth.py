@@ -49,7 +49,7 @@ class SyslogAuthFormat:
             return ParseError("not a syslog line")
         month = MONTHS.get(h["mon"])
         if month is None:
-            return ParseError(f"invalid month {h['mon']!r}")
+            return ParseError(f"invalid month '{h['mon']}'")
         try:
             ts = ctx.clock(month, int(h["day"]), int(h["h"]), int(h["m"]), int(h["s"]))
         except ValueError as exc:
@@ -78,7 +78,7 @@ class SyslogAuthFormat:
         if m:
             ip = _ip(m["ip"])
             if ip is None:
-                return ParseError(f"invalid source IP {m['ip']!r}")
+                return ParseError(f"invalid source IP '{m['ip']}'")
             kind = AuthKind.OTHER
             if m["method"] == "password":
                 if m["result"] == "Failed":
@@ -92,7 +92,7 @@ class SyslogAuthFormat:
         if m:
             ip = _ip(m["ip"])
             if ip is None:
-                return ParseError(f"invalid source IP {m['ip']!r}")
+                return ParseError(f"invalid source IP '{m['ip']}'")
             kind = AuthKind.CONNECTION_CLOSED_PREAUTH if m["preauth"] else AuthKind.OTHER
             return AuthEvent(src_ip=ip, user=m["user"], kind=kind, port=int(m["port"]), **base)
         return AuthEvent(src_ip=None, user=None, kind=AuthKind.OTHER, **base)

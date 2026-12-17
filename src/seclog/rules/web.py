@@ -54,7 +54,7 @@ class WebBruteForce(_WebRule):
             self.ip_match(
                 ev,
                 entries,
-                f"{len(entries)} failed logins on {ev.method} {ev.path}",
+                f"{len(entries)} failed logins on {ev.method} {ev.raw_path}",
                 failures=len(entries),
             )
         ]
@@ -86,7 +86,7 @@ class WebBruteSuccess(_WebRule):
                 ev,
                 [*entries, (ev.timestamp, ev.ref)],
                 f"{len(entries)} failed logins followed by a successful login "
-                f"(status {ev.status}) on {ev.method} {ev.path}",
+                f"(status {ev.status}) on {ev.method} {ev.raw_path}",
                 failures=len(entries),
                 success_status=ev.status,
             )
@@ -111,7 +111,7 @@ class _SignatureRule(_WebRule):
                     self.ip_match(
                         ev,
                         [(ev.timestamp, ev.ref)],
-                        f"{self.label} in {ev.method} {ev.target!r} (status {ev.status})",
+                        f"{self.label} in {ev.method} {ev.target} (status {ev.status})",
                         severity,
                         signature=pattern.pattern,
                         status=ev.status,
@@ -197,7 +197,7 @@ class WebSensitivePath(_WebRule):
             self.ip_match(
                 ev,
                 [(ev.timestamp, ev.ref)],
-                f"request for sensitive path {ev.path} (status {ev.status})",
+                f"request for sensitive path {ev.raw_path} (status {ev.status})",
                 severity,
                 path=ev.path,
                 status=ev.status,
@@ -224,7 +224,7 @@ class WebRate(_WebRule):
         if entries is None or len(entries) < self.threshold:
             return []
         self.state.clear(key)
-        return [self.ip_match(ev, entries, f"{len(entries)} requests to {ev.method} {path}", count=len(entries))]
+        return [self.ip_match(ev, entries, f"{len(entries)} requests to {ev.method} {ev.raw_path}", count=len(entries))]
 
 
 class WebRateLimited(_WebRule):
@@ -242,7 +242,7 @@ class WebRateLimited(_WebRule):
             self.ip_match(
                 ev,
                 [(ev.timestamp, ev.ref)],
-                f"server rate-limited the client (status {ev.status}) on {ev.method} {ev.path}",
+                f"server rate-limited the client (status {ev.status}) on {ev.method} {ev.raw_path}",
                 status=ev.status,
             )
         ]

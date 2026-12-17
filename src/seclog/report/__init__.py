@@ -10,6 +10,21 @@ from seclog.model import Diagnostic, EvidenceRef, Finding, Incident
 
 SCHEMA_VERSION = 1
 
+# Characters that act on a terminal instead of being shown: C0/C1 controls and DEL (except the newline that ends
+# our own lines), and Unicode bidi controls that can make text read differently from what it is (I-18).
+_BIDI = [0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)]
+_UNSAFE = {c: (f"\\x{c:02x}" if c < 0x100 else f"\\u{c:04x}") for c in [*range(0x20), *range(0x7F, 0xA0), *_BIDI]}
+del _UNSAFE[ord("\n")]
+
+
+def terminal_safe(text: str) -> str:
+    """Log text as logged, except that characters that act on a terminal are escaped (\\x1b, \\u202e).
+
+    Everything else is unchanged, including quotes and backslashes, so the text can be searched in the log (I-18).
+    Used for text output only: JSON keeps the exact text, and the JSON encoder escapes control characters itself.
+    """
+    return text.translate(_UNSAFE)
+
 
 class Reporter(Protocol):
     def run_started(self, meta: dict[str, Any]) -> None: ...
@@ -125,6 +140,9 @@ class JsonLinesReporter(_Base):
 
 
 class TextReporter(_Base):
+    def _write(self, stream: TextIO, text: str) -> None:
+        super()._write(stream, terminal_safe(text))
+
     def run_started(self, meta: dict[str, Any]) -> None:
         pass
 

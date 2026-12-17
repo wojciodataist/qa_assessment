@@ -46,6 +46,8 @@ Test paths are relative to `tests/`. A `[n]` after a name is the number of param
 | sudo `NOT in sudoers` | ❌ | — |
 | Log injection: username faking the source IP | ✅ | `unit/test_syslog_auth.py::test_username_injection_cannot_fake_source_ip` |
 | Log injection: fake `" 200 123` in the request target | ✅ | `unit/test_clf.py::test_injected_fake_status_in_path_does_not_win` |
+| Messages show log text as logged (escaped quotes, backslashes, percent-encoding), so it can be searched in the log | ✅ (bug B-04) | `unit/test_raw_text.py::test_sqli_message_contains_the_target_exactly_as_in_the_log_line`, `::test_messages_show_the_path_as_logged_not_decoded` [6], `::test_usernames_are_shown_as_logged`, `::test_parse_error_reasons_quote_the_token_as_logged` [2] |
+| Log injection: terminal escape sequences or bidi controls in log text | ✅ | `unit/test_raw_text.py::test_json_keeps_the_raw_text_and_text_output_escapes_control_characters`, `::test_bidi_controls_are_escaped_in_text_output` |
 | Truncated / malformed lines | ✅ | `unit/test_clf.py::test_malformed_lines` [7], `unit/test_syslog_auth.py::test_malformed` [6], `unit/test_detect_and_inputs.py::test_parsers_never_raise` [2] (hypothesis), `integration/test_acceptance.py::test_diagnostics` (`webserver.log:26`) |
 | More than 100 malformed lines in one input (report cap) | ✅ | `integration/test_pipeline_counts.py::test_malformed_reports_are_capped_but_all_are_counted` [3] (exactly at the cap, cap + 1, cap + 50) |
 | Partial last line while tailing | ⚠️ Partial | `unit/test_detect_and_inputs.py::test_iter_lines_numbers_crlf_invalid_utf8_and_long_lines` (a last line without a newline in a finished file). A line still being written is not tested. |
