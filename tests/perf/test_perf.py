@@ -52,8 +52,13 @@ def test_key_caps_hold_with_many_unique_ips(tmp_path):
     )
     result = measure("--config", str(cfg), generate(tmp_path, "web", 200_000, "--unique-ips"))
     print(f"\n200k unique IPs: {result['seconds']:.1f}s, {result['rss_bytes'] / 2**20:.0f} MiB peak")
+    print(f"evicted keys per rule: {result['evicted']}")
     assert result["summary"]["parsed"] == 200_000
     assert result["rss_bytes"] < 200 * 2**20
+    # The cap is enforced by evicting keys, not by luck: with 200k distinct IPs and a cap of 5000 keys, a rule
+    # that sees every IP must have evicted at least 195k keys.
+    assert result["evicted"], "no KEY-EVICTED diagnostic: the eviction counter stayed at 0"
+    assert max(result["evicted"].values()) >= 200_000 - 5000
 
 
 def test_adversarial_lines_do_not_blow_up(tmp_path):

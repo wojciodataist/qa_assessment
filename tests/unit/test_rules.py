@@ -66,6 +66,38 @@ def test_threshold_boundaries(rule_id, section, make):
     assert rule_id not in ids(past)
 
 
+# Brute-success rules: min_failures failures, then a success from the same IP. The window is measured back
+# from the success, inclusive.
+SUCCESS_CASES = [
+    # (rule id, config section, failure factory, success factory), each taking (sec, i)
+    (
+        "WEB-BRUTE-SUCCESS",
+        "web_brute_success",
+        lambda s, i: web(s),
+        lambda s: web(s, status=302),
+    ),
+    (
+        "SSH-BRUTE-SUCCESS",
+        "ssh_brute_success",
+        lambda s, i: auth(s, F),
+        lambda s: auth(s, OK),
+    ),
+]
+
+
+@pytest.mark.parametrize(("rule_id", "section", "fail", "success"), SUCCESS_CASES)
+def test_brute_success_window_boundaries(rule_id, section, fail, success):
+    cfg = config()
+    n = cfg.rule(section)["min_failures"]
+    w = cfg.rule(section)["window_seconds"]
+    below, _ = run([*[fail(i, i) for i in range(n - 1)], success(n)], cfg)
+    assert rule_id not in ids(below), "N-1 failures before the success"
+    at, _ = run([fail(0, 0), *[fail(w, i) for i in range(1, n)], success(w)], cfg)
+    assert only(at, rule_id), "first failure exactly one window before the success still counts"
+    past, _ = run([fail(0, 0), *[fail(w + 1, i) for i in range(1, n)], success(w + 1)], cfg)
+    assert rule_id not in ids(past), "first failure fell out of the window"
+
+
 def test_threshold_uses_configured_value_not_default():
     found, _ = run([web(i) for i in range(4)], config(rules__web_brute_force__threshold=4))
     assert "WEB-BRUTE-FORCE" in ids(found)
