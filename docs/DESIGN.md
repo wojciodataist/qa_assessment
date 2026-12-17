@@ -151,6 +151,8 @@ The justifications are reasoning from common practice; there was no labelled pro
 | I-10 | Watchlist executables are anchored to the **first token** of the sudo command (`^(\S*/)?passwd(\s\|$)`), not `(^\|/)name` as in the §4 example. | `(^\|/)name`. | `(^\|/)passwd` matches `cat /etc/passwd`, a false positive found by the corpus test. | `sudo env bash` style wrappers are not matched (§12). |
 | I-11 | sshd methods other than password (`Failed publickey`, `keyboard-interactive`) produce events of kind `OTHER`, not used by the brute-force rules. | Count every failed method. | Matches the sample formats; other methods are listed in §12. | Key-based or PAM brute force is not detected. |
 | I-12 | ruff line length 120; E501 is disabled for tests (log lines are long). | 88/110. | Readability of long log-line literals. | None. |
+| I-13 | **Not implemented in v1, moved to §12:** perf regression guard against the baseline, perf at 1M/5M lines, `test_traceability.py`, OS/version CI matrix. | Implement everything in §10. | Stop at a complete, tested scope within the time budget instead of leaving parts half done. | The traceability table (§10.3) has to be kept up to date by hand; slower code would not fail CI. |
+| I-14 | **`RunResult` keeps only counts of findings**, not every finding; the findings kept in incidents (capped) are exposed instead. | Keep all findings in memory. | Found while writing the memory test: an unbounded list contradicts D-02 in continuous mode. | Findings evicted from incidents by the caps are only in the streamed output. |
 
 ---
 
@@ -470,7 +472,7 @@ Everything skipped is counted in the summary.
 ### 10.2 CI (GitHub Actions)
 
 - On push and PR: ruff (lint + format check) and pytest (unit, integration, e2e) with coverage,
-  on Python 3.12, ubuntu-latest (MVP, P-11). mypy and a wider OS/version matrix are nice-to-haves.
+  on Python 3.12, ubuntu-latest (MVP, P-11). mypy (strict on `src/`) was added after the MVP; a wider OS/version matrix is future work.
 - Coverage gate: ≥ 85% branch coverage, in-process (I-09; the first measurement was 88%).
 - The performance job runs manually (`workflow_dispatch`) and weekly. It is not a merge gate, because timings on shared CI runners
   vary too much; it uploads the results as an artefact.
@@ -557,6 +559,11 @@ Order (§5): final severity descending, then `first_seen`. The acceptance test c
 
 **Future work (scope not in v1)**
 
+- *Planned in this design but not implemented in v1 (I-13):* an automated performance regression guard (fail on > 30% slower
+  than the recorded baseline; the baseline is in the README and perf tests check memory bounds and correctness only);
+  perf runs at 1M/5M lines (v1 uses 125k/500k for run time); `test_traceability.py` (the §10.3 table is maintained by hand);
+  a macOS / newer-Python CI matrix.
+
 - Follow mode inside the tool, handling of rotation and truncation, `.gz` input (new `InputSource` implementations, D-02).
 - RFC 5424 and ISO 8601 syslog timestamps (new format parsers, §8.1).
 - Mixed-format stdin: per-line detection, skipping `tail` headers (D-10).
@@ -585,6 +592,9 @@ Order (§5): final severity descending, then `first_seen`. The acceptance test c
 ## 13. Implementation tasks
 
 In order. Each task is small, is written test-first, and is done when its tests and CI pass.
+
+**Status (v1):** tasks 1–18 are done, with the exceptions listed at the top of §12 (I-13). Tasks were committed in larger
+groups than listed (one commit per layer).
 
 | # | Task | Done when |
 |---|---|---|

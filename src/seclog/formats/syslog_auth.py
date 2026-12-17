@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from typing import Any
 
 from seclog.formats.base import MONTHS, ParseContext
 from seclog.model import AuthEvent, AuthKind, Event, LogType, ParseError
@@ -53,7 +54,7 @@ class SyslogAuthFormat:
             ts = ctx.clock(month, int(h["day"]), int(h["h"]), int(h["m"]), int(h["s"]))
         except ValueError as exc:
             return ParseError(f"invalid timestamp: {exc}")
-        base = {
+        base: dict[str, Any] = {
             "source": ctx.source,
             "line_no": line_no,
             "timestamp": ts,
@@ -72,7 +73,7 @@ class SyslogAuthFormat:
         return AuthEvent(src_ip=None, user=None, kind=AuthKind.OTHER, **base)
 
     @staticmethod
-    def _sshd(msg: str, base: dict) -> Event | ParseError:
+    def _sshd(msg: str, base: dict[str, Any]) -> Event | ParseError:
         m = _SSHD_AUTH.match(msg)
         if m:
             ip = _ip(m["ip"])
@@ -97,7 +98,7 @@ class SyslogAuthFormat:
         return AuthEvent(src_ip=None, user=None, kind=AuthKind.OTHER, **base)
 
     @staticmethod
-    def _sudo(msg: str, base: dict) -> Event:
+    def _sudo(msg: str, base: dict[str, Any]) -> Event:
         m = _SUDO.match(msg)
         if not m:
             return AuthEvent(src_ip=None, user=None, kind=AuthKind.OTHER, **base)

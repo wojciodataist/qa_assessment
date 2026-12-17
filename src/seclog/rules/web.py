@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import ClassVar
 
 from seclog.config import Config
 from seclog.model import Event, HttpRequestEvent, LogType, Severity
@@ -93,7 +94,8 @@ class WebBruteSuccess(_WebRule):
 
 
 class _SignatureRule(_WebRule):
-    success_statuses: range = range(200, 300)
+    label: ClassVar[str] = ""
+    success_statuses: ClassVar[range] = range(200, 300)
 
     def __init__(self, config: Config) -> None:
         super().__init__(config)
