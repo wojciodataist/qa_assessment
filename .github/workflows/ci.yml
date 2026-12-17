@@ -24,7 +24,7 @@ jobs:
       - name: Type check
         run: mypy
       - name: Test
-        run: pytest --cov --cov-report=term-missing --cov-fail-under=85
+        run: pytest --cov --cov-report=term-missing  # gate: fail_under in pyproject.toml
 
   perf:
     # Not a merge gate: timings on shared runners vary too much (DESIGN 10.2).

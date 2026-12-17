@@ -147,7 +147,7 @@ The justifications are reasoning from common practice; there was no labelled pro
 | I-06 | `max_incidents` limits the number of **keys** (IP/user groups) kept; `max_findings_per_incident` limits findings per key. | Limit incidents after splitting. | Incidents are built only at the end (D-09), so the bound has to be on what is kept while processing. | A key whose findings later split into several incidents counts once toward the cap. |
 | I-07 | Reporters live in one module (`report/__init__.py`) instead of `report/text.py` + `report/jsonl.py`. | Two modules. | Both are small and share the serialisation helpers. | None. |
 | I-08 | **SIGINT/SIGTERM handling (P-10) is in the MVP** and tested. | Leave for later. | It was cheap once the pipeline caught `KeyboardInterrupt`, and it is needed for D-09 in continuous mode. | Signal tests are POSIX-only. |
-| I-09 | CI coverage gate **85 %** (branch, in-process) instead of 90 %. | 90 %. | The first measurement was 88 %; the end-to-end tests run the CLI in a subprocess and don't count toward coverage, although they cover the CLI paths. | Slightly lower gate; it can be raised once subprocess coverage is collected. |
+| I-09 | Coverage gate **90 %** (branch, including the e2e subprocesses), set as `fail_under` in `pyproject.toml`, the single source of truth for local runs and CI. **History:** v1 lowered the gate to 85 % because the first measurement was 88 %. That number was wrong: pytest-cov ≥ 7 no longer measures subprocesses, so `cli.py` showed 0 % and the text reporter looked untested, although the e2e tests run both. The gate was lowered instead of fixing the measurement. After review, coverage's own subprocess patch was enabled (`patch = ["subprocess"]`, coverage ≥ 7.10), the measurement rose to 96 %, and the gate was restored to 90 %. | 85 % gate (v1, withdrawn); the gate as a CI flag (`--cov-fail-under`). | A gate must measure what the tests actually run; lowering a gate to fit a bad measurement hides untested code. One place for the value avoids CI and local runs drifting apart. | A new subprocess-based test must run under the same coverage setup; a code path reached only in subprocesses counts only while the patch works. |
 | I-10 | Watchlist executables are anchored to the **first token** of the sudo command (`^(\S*/)?passwd(\s\|$)`), not `(^\|/)name` as in the §4 example. | `(^\|/)name`. | `(^\|/)passwd` matches `cat /etc/passwd`, a false positive found by the corpus test. | `sudo env bash` style wrappers are not matched (§12). |
 | I-11 | sshd methods other than password (`Failed publickey`, `keyboard-interactive`) produce events of kind `OTHER`, not used by the brute-force rules. | Count every failed method. | Matches the sample formats; other methods are listed in §12. | Key-based or PAM brute force is not detected. |
 | I-12 | ruff line length 120; E501 is disabled for tests (log lines are long). | 88/110. | Readability of long log-line literals. | None. |
@@ -473,7 +473,8 @@ Everything skipped is counted in the summary.
 
 - On push and PR: ruff (lint + format check) and pytest (unit, integration, e2e) with coverage,
   on Python 3.12, ubuntu-latest (MVP, P-11). mypy (strict on `src/`) was added after the MVP; a wider OS/version matrix is future work.
-- Coverage gate: ≥ 85% branch coverage, in-process (I-09; the first measurement was 88%).
+- Coverage gate: ≥ 90% branch coverage, including the e2e subprocesses, set as `fail_under` in `pyproject.toml` (I-09:
+  v1 lowered it to 85% because of a measurement bug; restored after the fix).
 - The performance job runs manually (`workflow_dispatch`) and weekly. It is not a merge gate, because timings on shared CI runners
   vary too much; it uploads the results as an artefact.
 

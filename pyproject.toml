@@ -37,6 +37,10 @@ source = ["seclog"]
 # so coverage itself is told to (coverage >= 7.10); this implies parallel data files.
 patch = ["subprocess"]
 
+[tool.coverage.report]
+# Single source of truth for the coverage gate (DESIGN 10.2, I-09). Applies locally and in CI.
+fail_under = 90
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"

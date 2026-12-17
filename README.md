@@ -129,7 +129,7 @@ added to the finding's evidence. Every value is configurable; see `seclog --prin
 
 ```bash
 .venv/bin/pytest                      # unit, integration, e2e (perf tests excluded by default)
-.venv/bin/pytest --cov                # with branch coverage
+.venv/bin/pytest --cov                # with branch coverage; fails below 90% (fail_under in pyproject.toml)
 .venv/bin/pytest -m perf -s           # performance tests on generated data
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
@@ -143,7 +143,8 @@ added to the finding's evidence. Every value is configurable; see `seclog --prin
 | `tests/unit`, `tests/integration`, `tests/e2e` | Test levels (DESIGN §10). `tests/integration/test_acceptance.py` is the §11 acceptance test. |
 | `data/` | The two sample logs from the task, unchanged (their hashes are checked by a test). |
 
-CI (GitHub Actions) runs ruff and the tests with a coverage gate on Python 3.12 / ubuntu-latest. A separate perf job
+CI (GitHub Actions) runs ruff, mypy and the tests with the same 90% coverage gate on Python 3.12 / ubuntu-latest.
+Coverage includes the e2e tests, which run the CLI in a subprocess. A separate perf job
 runs on demand and weekly (not a merge gate).
 
 **Performance baseline** (`pytest -m perf -s`, Apple Silicon laptop, Python 3.12, generated data):
