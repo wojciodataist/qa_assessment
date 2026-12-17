@@ -43,11 +43,20 @@ class Options:
 
 @dataclass
 class RunResult:
-    findings: list[Finding] = field(default_factory=list)
+    findings_by_severity: Counter[str] = field(default_factory=Counter)  # counts only: bounded memory
     incidents: list[Incident] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     summary: dict[str, Any] = field(default_factory=dict)
     exit_code: int = 0
+
+    @property
+    def findings_count(self) -> int:
+        return sum(self.findings_by_severity.values())
+
+    @property
+    def findings(self) -> list[Finding]:
+        """Findings kept in incidents (bounded by T-18), in emission order."""
+        return sorted((f for i in self.incidents for f in i.findings), key=lambda f: f.id)
 
 
 @dataclass
@@ -79,7 +88,7 @@ class Pipeline:
         self.reporter.diagnostic(d)
 
     def _on_finding(self, f: Finding) -> None:
-        self.result.findings.append(f)
+        self.result.findings_by_severity[f.severity.label] += 1
         self.correlator.add(f)
         self.reporter.finding(f)
 
@@ -162,7 +171,7 @@ class Pipeline:
             )
         self.result.incidents = self.correlator.build()
         self.reporter.incidents(self.result.incidents)
-        self.result.exit_code = 2 if self.errors else (1 if self.result.findings else 0)
+        self.result.exit_code = 2 if self.errors else (1 if self.result.findings_count else 0)
         self.result.summary = self._summary(interrupted)
         self.reporter.summary(self.result.summary)
         return self.result
@@ -270,7 +279,7 @@ class Pipeline:
                 )
 
     def _summary(self, interrupted: bool) -> dict[str, Any]:
-        by_sev = Counter(f.severity.label for f in self.result.findings)
+        by_sev = self.result.findings_by_severity
         return {
             "inputs": len(self.opt.inputs),
             "inputs_failed": self.inputs_failed,
@@ -279,7 +288,7 @@ class Pipeline:
             "malformed": self.counts["malformed"],
             "blank": self.counts["blank"],
             "unrecognised": self.counts["unrecognised"],
-            "findings": len(self.result.findings),
+            "findings": self.result.findings_count,
             "findings_by_severity": {s: by_sev.get(s, 0) for s in ("critical", "high", "medium", "low")},
             "suppressed": self.engine.suppressed,
             "allowlisted": self.engine.allowlisted_events + self.engine.rule_allowlisted,

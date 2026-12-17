@@ -143,7 +143,19 @@ added to the finding's evidence. Every value is configurable; see `seclog --prin
 | `tests/unit`, `tests/integration`, `tests/e2e` | Test levels (DESIGN §10). `tests/integration/test_acceptance.py` is the §11 acceptance test. |
 | `data/` | The two sample logs from the task, unchanged (their hashes are checked by a test). |
 
-CI (GitHub Actions) runs ruff and the tests with a coverage gate on Python 3.12 / ubuntu-latest.
+CI (GitHub Actions) runs ruff and the tests with a coverage gate on Python 3.12 / ubuntu-latest. A separate perf job
+runs on demand and weekly (not a merge gate).
+
+**Performance baseline** (`pytest -m perf -s`, Apple Silicon laptop, Python 3.12, generated data):
+
+| Input | Time | Peak memory |
+|---|---|---|
+| 125k lines (100k web + 25k auth) | 1.7 s | 80 MiB |
+| 500k lines (400k web + 100k auth) | 6.5 s (~77k lines/s) | 79 MiB |
+| 200k web lines, every line a new IP (key caps at 5000) | 2.8 s | 43 MiB |
+
+Memory does not grow with input size: rule state, incidents and evidence are capped (DESIGN T-16 to T-19), and
+findings are only counted after they are printed.
 
 ## Known limitations
 
